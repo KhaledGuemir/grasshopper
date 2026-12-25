@@ -191,7 +191,7 @@ export default function Game() {
           </div>
           <div className="pill stat" id="foundPill" title="Kinds of creatures you have lifted or ridden">
             <span className="k">Found</span>
-            <b id="foundN">0/29</b>
+            <b id="foundN">0/30</b>
           </div>
           <div className="pill stat" id="timePill" title="Time of day">
             <span className="k">Time</span>
