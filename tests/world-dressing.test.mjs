@@ -7,10 +7,11 @@ import { createFlora } from '../lib/world/flora.js';
 import { createGroundCover } from '../lib/world/groundcover.js';
 import { createWind } from '../lib/fx/wind.js';
 
-function world(seed, quality = 2) {
+function world(seed, quality = 2, more) {
   const scene = new THREE.Scene(), wind = createWind({ THREE });
   const terra = createGround({ THREE, seed, quality, maskSize: 512 });
   terra.material('home', {}, { x: 0, z: 0, r: 938, grassR: 812 });
+  if (more) more(terra);
   const kit = createPlantKit({ THREE, wind, seed });
   const flora = createFlora({ THREE, scene, kit, seed, quality });
   const lakes = [{ x: 30, z: 0, r: 20 }], solids = [{ x: -10, z: -10, r: 2 }];
