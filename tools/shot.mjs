@@ -18,7 +18,9 @@
  *   --menu           stay on the start menu instead of pressing Play
  *   --third          switch to the third-person camera (F3)
  *
- * Prints one JSON object: render stats, frame pacing, entity counts, page errors.
+ * Prints one JSON object: render stats, frame pacing, CPU ms per frame (update /
+ * render), quality level, entity counts, page errors. For scripted scenarios,
+ * hitch counts and CPU profiles see tools/perf.mjs.
  * Exits 1 when the page threw or logged an error.
  */
 import { chromium } from 'playwright-core';
@@ -90,6 +92,8 @@ try {
   const report = await page.evaluate(() => ({
     render: window.__GH_DEBUG__.render,
     frame: window.__GH_DEBUG__.frame,
+    cpu: window.__GH_DEBUG__.cpu || null,
+    quality: window.__GH_DEBUG__.quality || null,
     counts: window.__GH_DEBUG__.counts,
     state: window.__GH_DEBUG__.state,
     world: window.__GH_WORLD__ ? { seed: window.__GH_WORLD__.seed, checksum: window.__GH_WORLD__.checksum } : null,
