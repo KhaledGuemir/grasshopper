@@ -660,7 +660,7 @@ try {
     await page.evaluate(async () => {
       const H = window.__FEEL__;
       H.key('keydown', 'w');
-      for (let i = 0; i < 240; i++) { await H.frame(); if (H.D.feel.particles.soft > 3) break; }
+      for (let i = 0; i < 240; i++) { await H.frame(); if (H.D.modes.inW) break; }
       await H.sleep(170);
     });
     report.shots.splash = { shot: await shoot('water-splash'), ...(await page.evaluate(() => ({ particles: window.__GH_DEBUG__.feel.particles }))) };
@@ -673,7 +673,7 @@ try {
     await page.evaluate(async () => {
       const H = window.__FEEL__;
       H.key('keydown', 'w');
-      for (let i = 0; i < 240; i++) { await H.frame(); if (H.D.feel.particles.soft > 3) break; }
+      for (let i = 0; i < 240; i++) { await H.frame(); if (H.D.modes.inW) break; }
       await H.sleep(120);
     });
     report.shots.splashFirst = { shot: await shoot('water-splash-first-person') };
@@ -878,7 +878,7 @@ try {
       out.outOfCar = !D.car && !!car;
       out.fovAfterCar = H.round(D.cam().fov, 1);
       /* tower: up one floor, a jump under the ceiling, walls hold, down again */
-      D.teleport(P.tower.x, P.tower.z); D.look(P.tower.yaw, -0.08);
+      D.teleport(P.tower.x, P.tower.z); D.look(P.tower.yaw + Math.PI, -0.08);
       await H.sleep(500);
       tap('f');
       await H.frames(2);
@@ -951,41 +951,47 @@ try {
     await tp.evaluate(() => { const D = window.__GH_DEBUG__; D.god(true); D.storm(true); D.storm(false); D.setDay(0.25); D.teleport(-30, 40); D.look(0, -0.08); });
     await tp.evaluate(installHelpers);
     await tp.waitForTimeout(800);
-    const cdp = await ctx.newCDPSession(tp);
-    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    /* Chrome 159 headless delivers DevTools touches with clientX/Y = 0, so the
+       fingers are PointerEvents sent to the element under the point: the game's
+       own handlers run, the browser's touch pipeline does not */
+    const finger = (type, id, x, y, sel) => tp.evaluate((q) => {
+      const el = q.sel ? document.querySelector(q.sel) : document.elementFromPoint(q.x, q.y);
+      el.dispatchEvent(new PointerEvent(q.type, { pointerId: q.id, pointerType: 'touch', isPrimary: q.id === 11, clientX: q.x, clientY: q.y, bubbles: true, cancelable: true }));
+    }, { type, id, x, y, sel });
     const mid = async (sel) => { const b = await tp.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
     const speed = (ms) => tp.evaluate(async (t) => { const H = window.__FEEL__; const r = await H.record(t, (c) => c.v); return H.round(H.med(r.slice(Math.floor(r.length / 2))), 2); }, ms);
     const st = await mid('#stick');
     const out = (report.touch = {});
-    await touch('touchStart', [{ ...st, id: 1 }]);
-    await touch('touchMove', [{ x: st.x, y: st.y - 50, id: 1 }]);
+    await finger('pointerdown', 11, st.x, st.y);
+    await finger('pointermove', 11, st.x, st.y - 50, '#stick');
     await tp.waitForTimeout(400);
     out.stickFull = await speed(700);
-    await touch('touchMove', [{ x: st.x, y: st.y - 25, id: 1 }]);
+    await finger('pointermove', 11, st.x, st.y - 25, '#stick');
     await tp.waitForTimeout(400);
     out.stickHalf = await speed(700);
     /* look with a second finger while the stick is held */
     const before = await tp.evaluate(() => window.__GH_DEBUG__.cam().yaw);
-    await touch('touchStart', [{ x: st.x, y: st.y - 25, id: 1 }, { x: 420, y: 150, id: 2 }]);
-    await touch('touchMove', [{ x: st.x, y: st.y - 25, id: 1 }, { x: 480, y: 150, id: 2 }]);
+    await finger('pointerdown', 12, 420, 150);
+    await finger('pointermove', 12, 480, 150);
     const look = await tp.evaluate(async () => { const H = window.__FEEL__, D = H.D; await H.frames(1); const a = D.cam().yaw, want = D.state.yaw; await H.frames(20); return { a, want, later: D.cam().yaw }; });
     out.lookTurned = +(look.a - before).toFixed(3);
     out.lookErrorNextFrame = +Math.abs(look.a - look.want).toFixed(4);
     out.lookDriftAfter = +Math.abs(look.later - look.a).toFixed(5);
-    await touch('touchEnd', [{ x: st.x, y: st.y - 25, id: 1 }]);
-    await touch('touchEnd', []);
+    out.speedWhileLooking = await speed(300);
+    await finger('pointerup', 12, 480, 150);
+    await finger('pointerup', 11, st.x, st.y - 25, '#stick');
     await tp.waitForTimeout(400);
     out.stopped = await speed(300);
     const jb = await mid('#btnJump');
-    await touch('touchStart', [{ ...jb, id: 3 }]);
+    await finger('pointerdown', 13, jb.x, jb.y);
     out.jumpApex = await tp.evaluate(async () => { const H = window.__FEEL__; const r = await H.record(480, (c) => c.jy); return H.round(Math.max(...r)); });
-    await touch('touchEnd', []);
+    await finger('pointerup', 13, jb.x, jb.y);
     await tp.waitForTimeout(700);
     await tp.evaluate(() => { const D = window.__GH_DEBUG__; D.gear('none'); D.teleport(-30, 40); D.look(0, -0.25); D.spawn('cow', 1); D.teleport(-30, 36.6); });
     const pb = await mid('#btnPunch');
-    await touch('touchStart', [{ ...pb, id: 4 }]);
+    await finger('pointerdown', 14, pb.x, pb.y);
     out.punchMarker = await tp.evaluate(async () => { const H = window.__FEEL__; const m = document.getElementById('hitmark'); const r = await H.record(200, () => +m.style.opacity); return Math.max(...r); });
-    await touch('touchEnd', []);
+    await finger('pointerup', 14, pb.x, pb.y);
     out.shot = shotPath('touch');
     if (out.shot) await tp.screenshot({ path: out.shot });
     expect(Math.abs(out.stickFull - 5.8) < 0.05 && Math.abs(out.stickHalf - 2.9) < 0.1 && out.stopped < 0.05, 'the touch stick is analogue and stops');
