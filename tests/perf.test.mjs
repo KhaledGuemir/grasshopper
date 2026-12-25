@@ -338,6 +338,27 @@ test('boundInstanced gives a frozen InstancedMesh a sphere around all its instan
 
 /* ---------- matrix pass ---------- */
 
+test('a ray still finds single instances of a bounded InstancedMesh, and no others', () => {
+  const geo = new THREE.BoxGeometry(2, 6, 2); geo.translate(0, 3, 0);
+  const make = () => {
+    const im = new THREE.InstancedMesh(geo, std(0x336633), 40), m = new THREE.Matrix4();
+    for (let i = 0; i < 40; i++) im.setMatrixAt(i, m.makeScale(1, 1 + i % 3, 1).setPosition((i % 8) * 15 + 100, 0, Math.floor(i / 8) * 15 - 300));
+    im.updateMatrixWorld(true); return im;
+  };
+  const plain = make(), bounded = make();
+  createBaker({ THREE }).boundInstanced(bounded);
+  const bounds = bounded.geometry;
+  const ray = (o, x, z) => new THREE.Raycaster(new THREE.Vector3(x, 48, z), new THREE.Vector3(0, -1, 0)).intersectObject(o).map(h => [h.instanceId, +h.point.y.toFixed(6)]);
+  let hits = 0;
+  for (let x = 95; x < 215; x += 3) for (let z = -305; z < -235; z += 3) {
+    const want = ray(plain, x, z); hits += want.length;
+    assert.deepEqual(ray(bounded, x, z), want);
+  }
+  assert.ok(hits > 20);
+  assert.deepEqual(ray(bounded, 900, 900), []);
+  assert.equal(bounded.geometry, bounds);
+});
+
 test('matrix pass skips hidden objects and refreshes them when they return', () => {
   const scene = new THREE.Scene();
   const pass = createMatrixPass({ THREE, scene });
