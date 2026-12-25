@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  isForgotten,
   INTERP_DEFAULTS,
   MODE,
   PUSH,
@@ -506,4 +507,12 @@ test('a sprinting player (9.5 m/s) with 10% loss never pops by more than a frame
     const s = simulate({ seed, loss: 0.1, jitter: 40, speed: 9.5 });
     assert.ok(s.maxStep <= s.speed * (s.frame / 1000) * 2, `seed ${seed}: largest step ${s.maxStep}`);
   }
+});
+
+test('an entity is forgotten after silence about it, not after silence', () => {
+  assert.equal(isForgotten(60, 0), false, 'the host was paused for a minute');
+  assert.equal(isForgotten(60, 8), false, 'the first refresh round after the pause is still running');
+  assert.equal(isForgotten(5, 5), false, 'a link that brings one snapshot a second');
+  assert.equal(isForgotten(1.5, 25), false);
+  assert.equal(isForgotten(4.1, 60), true, 'four seconds of snapshots without it');
 });
