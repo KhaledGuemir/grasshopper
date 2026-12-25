@@ -11,6 +11,9 @@
  *          view-model sway, low-health pulse
  *   fx     particle draw calls with 300 live specks, frame pacing, screenshots
  *   audio  graph state, mix levels (peak / RMS) per scene, voices, mute
+ *   modes  swimming, riding, leaving a car, tower lifts, admin flight
+ *   touch  a phone-sized touch page: stick, look drag, jump and punch buttons
+ *   guest  a real two-page room: particles, punch and shot feedback on the guest
  *
  * Options: --url, --seed (4242), --gpu, --shots <dir> (screenshots are skipped
  * without it), --prefix <name> (default "feel-").
@@ -35,7 +38,7 @@ const CHROME =
       : '/usr/bin/google-chrome');
 const base = opt.url || process.env.GAME_URL || 'http://localhost:3000/';
 const url = base + (base.includes('?') ? '&' : '?') + 'seed=' + encodeURIComponent(opt.seed || '4242');
-const only = opt.only ? opt.only.split(',') : ['move', 'cam', 'hit', 'fx', 'audio'];
+const only = opt.only ? opt.only.split(',') : ['move', 'cam', 'hit', 'fx', 'audio', 'modes', 'touch', 'guest'];
 const prefix = opt.prefix || 'feel-';
 const shotPath = (name) => (opt.shots ? path.join(opt.shots, prefix + name + '.png') : null);
 const gpuArgs = opt.gpu
@@ -497,9 +500,9 @@ try {
       D.teleport(-30, 40);
       D.look(0, -0.25);
       await H.sleep(600);
-      D.spawn('cow', 1);
-      D.teleport(-30, 40 - 3.4);
-      D.look(0, -0.25);
+      D.spawn('chicken', 1);
+      D.teleport(-30, 40 - 2.6);
+      D.look(0, -0.45);
       H.key('keydown', 'e'); H.key('keyup', 'e');
     });
     await page.waitForTimeout(30);
@@ -508,6 +511,9 @@ try {
     report.lowHealth = await page.evaluate(async () => {
       const H = window.__FEEL__, D = H.D;
       D.gear('none');
+      /* a stretch of empty beach, so no animal stands in front of the camera */
+      D.teleport(D.places.beach.x + 12, D.places.beach.z); D.look(2.4, -0.1);
+      await H.sleep(600);
       D.setHp(2);
       const vig = document.getElementById('hurtVignette');
       const rows = await H.record(2500, (c, f) => [vig ? +vig.style.opacity : 0, f.voices, f.lowHealth]);
@@ -517,6 +523,8 @@ try {
       out.beats = beats;
       return out;
     });
+    /* catch it on a beat */
+    await page.waitForFunction(() => +document.getElementById('hurtVignette').style.opacity > 0.5, null, { timeout: 5000, polling: 'raf' }).catch(() => {});
     report.lowHealth.shot = await shoot('low-health');
     report.lowHealth.after = await page.evaluate(async () => {
       const H = window.__FEEL__, D = H.D;
@@ -816,12 +824,257 @@ try {
     expect(a.coast.layers.surf > 0.02 && a.dayMeadow.layers.surf < 0.005, 'surf only near the coast');
   }
 
+  /* ----------------------------------------------------------- modes */
+  if (only.includes('modes')) {
+    await clearSky();
+    await page.evaluate(() => window.__FEEL__.mark('modes'));
+    report.modes = await page.evaluate(async () => {
+      const H = window.__FEEL__, D = H.D, P = D.places;
+      const out = {};
+      const tap = (k) => { H.key('keydown', k); H.key('keyup', k); };
+      const speeds = async (ms) => { const r = await H.record(ms, (c) => c.v); const late = r.slice(Math.floor(r.length / 2)); return { med: H.round(H.med(late), 2), max: H.round(Math.max(...late), 2) }; };
+      /* swimming: slower, glides to a stop, the eye rides near the surface */
+      D.teleport(P.sea.x, P.sea.z); D.look(Math.PI, -0.08);
+      await H.sleep(1800);
+      const wet = D.cam();
+      H.key('keydown', 'Shift'); H.key('keydown', 'w');
+      await H.sleep(500);
+      out.swimSprint = await speeds(2000);
+      H.key('keyup', 'Shift');
+      await H.sleep(500);
+      out.swim = await speeds(2000);
+      H.key('keyup', 'w');
+      const glide = await H.record(900, (c, f, dt, t) => [t, f.speed]);
+      out.swimStop = H.round((glide.find((r) => r[1] < 0.05) || [null])[0]);
+      out.swimEye = H.round(wet.y, 2);
+      out.swimHop = 0;
+      H.key('keydown', ' ');
+      const hop = await H.record(500, (c) => c.jy);
+      H.key('keyup', ' ');
+      out.swimHop = H.round(Math.max(...hop), 2);
+      /* riding */
+      D.teleport(-30, 40); D.look(0, -0.25);
+      await H.sleep(500);
+      D.spawn('horse', 1);
+      D.teleport(-30, 37); D.look(0, -0.25);
+      tap('f');
+      await H.frames(2);
+      out.mounted = D.modes.ride;
+      H.key('keydown', 'w');
+      await H.sleep(300);
+      out.ride = await speeds(1200);
+      out.rideFov = H.round(D.cam().fov, 1);
+      H.key('keyup', 'w');
+      tap('f');
+      await H.sleep(300);
+      out.dismounted = D.modes.ride === null;
+      H.key('keydown', 'w'); await H.sleep(300); out.walkAfterRide = await speeds(600); H.key('keyup', 'w');
+      /* in and out of a car with the use key */
+      const car = D.drive();
+      await H.sleep(200);
+      out.inCar = !!D.car;
+      tap('f');
+      await H.sleep(400);
+      out.outOfCar = !D.car && !!car;
+      out.fovAfterCar = H.round(D.cam().fov, 1);
+      /* tower: up one floor, a jump under the ceiling, walls hold, down again */
+      D.teleport(P.tower.x, P.tower.z); D.look(P.tower.yaw, -0.08);
+      await H.sleep(500);
+      tap('f');
+      await H.frames(2);
+      out.liftMoving = D.modes.lift;
+      await H.sleep(2200);
+      out.liftFloor = D.modes.floor; out.liftBaseY = H.round(D.modes.baseY, 2);
+      H.key('keydown', ' ');
+      const ind = await H.record(420, (c) => c.jy);
+      H.key('keyup', ' ');
+      out.indoorJump = H.round(Math.max(...ind), 3);
+      await H.sleep(400);
+      H.key('keydown', 'Shift'); H.key('keydown', 'w'); await H.sleep(2500); H.key('keyup', 'w'); H.key('keyup', 'Shift');
+      const c = D.cam();
+      out.fromPad = H.round(Math.hypot(c.px - P.tower.x, c.pz - P.tower.z), 1);
+      out.stillUpstairs = D.modes.baseY > 0.2;
+      out.speedAtWall = H.round(D.feel.speed, 2);
+      D.stand(P.tower.x, P.tower.z);
+      await H.sleep(200);
+      tap('g');
+      await H.sleep(2500);
+      out.groundAgain = D.modes.baseY;
+      /* admin flight */
+      D.teleport(-30, 40); D.look(0, 0);
+      D.fly(true);
+      H.key('keydown', 'w'); await H.sleep(200); out.fly = await speeds(900);
+      H.key('keydown', 'Shift'); out.flyFast = await speeds(900); H.key('keyup', 'Shift'); H.key('keyup', 'w');
+      H.key('keydown', ' '); await H.sleep(700); H.key('keyup', ' ');
+      out.flyHeight = H.round(D.cam().jy, 1);
+      await H.sleep(300);
+      out.flyHover = H.round(D.cam().jy, 1);
+      D.fly(false);
+      const fall = await H.record(2500, (q, f) => [q.jy, f.dip]);
+      out.fellTo = fall[fall.length - 1][0];
+      out.fallDip = H.round(Math.min(...fall.map((r) => r[1])), 3);
+      H.release();
+      return out;
+    });
+    const m = report.modes;
+    expect(m.swim.max <= 5.8 * 0.55 + 0.05 && m.swim.med > 2.6, 'swimming at up to x0.55 walk');
+    expect(m.swimSprint.max <= 9.5 * 0.55 + 0.05 && m.swimSprint.med > 4.3, 'fast swimming at up to x0.55 sprint');
+    expect(m.mounted === 'horse' && Math.abs(m.ride.med - 11) < 0.1 && m.dismounted, 'ride a horse at 11 m/s and get off');
+    expect(Math.abs(m.walkAfterRide.med - 5.8) < 0.05, 'walking works after a ride');
+    expect(m.inCar && m.outOfCar && Math.abs(m.fovAfterCar - 70) < 1, 'in and out of a car');
+    expect(m.liftMoving && m.liftFloor === 1 && m.liftBaseY > 1 && m.groundAgain === 0, 'the tower lift goes up and down');
+    expect(m.indoorJump > 0.35 && m.indoorJump <= 1, 'indoor jumps stay under the ceiling');
+    expect(m.stillUpstairs && m.speedAtWall < 0.1, 'upper floors hold the player in');
+    expect(Math.abs(m.fly.med - 11) < 0.1 && Math.abs(m.flyFast.med - 20) < 0.2 && m.flyHeight > 5 && Math.abs(m.flyHover - m.flyHeight) < 0.6, 'admin flight speeds and hover');
+    expect(m.fellTo === 0 && m.fallDip < -0.05, 'falling out of flight lands');
+  }
+
   report.state = await page.evaluate(() => ({ render: window.__GH_DEBUG__.render, counts: window.__GH_DEBUG__.counts, checksum: window.__GH_WORLD__.checksum }));
+  expect((opt.seed || '4242') !== '4242' || report.state.checksum === '307e0b94', 'world checksum unchanged');
   clearInterval(live);
+  await page.close();
+
+  const watch = (p, who) => {
+    p.on('pageerror', (e) => errors.push(who + ' pageerror: ' + e.message));
+    p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push(who + ' console: ' + m.text()); });
+  };
+
+  /* ----------------------------------------------------------- touch */
+  if (only.includes('touch')) {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const tp = await ctx.newPage();
+    watch(tp, 'touch');
+    await tp.goto(url, { waitUntil: 'domcontentloaded' });
+    await tp.waitForSelector('#menu:not([hidden])', { timeout: 120000 });
+    await tp.tap('#play');
+    await tp.waitForFunction(() => window.__GH_NET__?.state === 'play', null, { timeout: 30000 });
+    await tp.evaluate(() => { const D = window.__GH_DEBUG__; D.god(true); D.storm(true); D.storm(false); D.setDay(0.25); D.teleport(-30, 40); D.look(0, -0.08); });
+    await tp.evaluate(installHelpers);
+    await tp.waitForTimeout(800);
+    const cdp = await ctx.newCDPSession(tp);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const mid = async (sel) => { const b = await tp.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const speed = (ms) => tp.evaluate(async (t) => { const H = window.__FEEL__; const r = await H.record(t, (c) => c.v); return H.round(H.med(r.slice(Math.floor(r.length / 2))), 2); }, ms);
+    const st = await mid('#stick');
+    const out = (report.touch = {});
+    await touch('touchStart', [{ ...st, id: 1 }]);
+    await touch('touchMove', [{ x: st.x, y: st.y - 50, id: 1 }]);
+    await tp.waitForTimeout(400);
+    out.stickFull = await speed(700);
+    await touch('touchMove', [{ x: st.x, y: st.y - 25, id: 1 }]);
+    await tp.waitForTimeout(400);
+    out.stickHalf = await speed(700);
+    /* look with a second finger while the stick is held */
+    const before = await tp.evaluate(() => window.__GH_DEBUG__.cam().yaw);
+    await touch('touchStart', [{ x: st.x, y: st.y - 25, id: 1 }, { x: 420, y: 150, id: 2 }]);
+    await touch('touchMove', [{ x: st.x, y: st.y - 25, id: 1 }, { x: 480, y: 150, id: 2 }]);
+    const look = await tp.evaluate(async () => { const H = window.__FEEL__, D = H.D; await H.frames(1); const a = D.cam().yaw, want = D.state.yaw; await H.frames(20); return { a, want, later: D.cam().yaw }; });
+    out.lookTurned = +(look.a - before).toFixed(3);
+    out.lookErrorNextFrame = +Math.abs(look.a - look.want).toFixed(4);
+    out.lookDriftAfter = +Math.abs(look.later - look.a).toFixed(5);
+    await touch('touchEnd', [{ x: st.x, y: st.y - 25, id: 1 }]);
+    await touch('touchEnd', []);
+    await tp.waitForTimeout(400);
+    out.stopped = await speed(300);
+    const jb = await mid('#btnJump');
+    await touch('touchStart', [{ ...jb, id: 3 }]);
+    out.jumpApex = await tp.evaluate(async () => { const H = window.__FEEL__; const r = await H.record(480, (c) => c.jy); return H.round(Math.max(...r)); });
+    await touch('touchEnd', []);
+    await tp.waitForTimeout(700);
+    await tp.evaluate(() => { const D = window.__GH_DEBUG__; D.gear('none'); D.teleport(-30, 40); D.look(0, -0.25); D.spawn('cow', 1); D.teleport(-30, 36.6); });
+    const pb = await mid('#btnPunch');
+    await touch('touchStart', [{ ...pb, id: 4 }]);
+    out.punchMarker = await tp.evaluate(async () => { const H = window.__FEEL__; const m = document.getElementById('hitmark'); const r = await H.record(200, () => +m.style.opacity); return Math.max(...r); });
+    await touch('touchEnd', []);
+    out.shot = shotPath('touch');
+    if (out.shot) await tp.screenshot({ path: out.shot });
+    expect(Math.abs(out.stickFull - 5.8) < 0.05 && Math.abs(out.stickHalf - 2.9) < 0.1 && out.stopped < 0.05, 'the touch stick is analogue and stops');
+    expect(Math.abs(out.lookTurned) > 0.05 && out.lookErrorNextFrame < 0.001 && out.lookDriftAfter < 1e-4, 'touch look is 1:1 and immediate');
+    expect(out.jumpApex > 1.1 && out.jumpApex < 1.24, 'the jump button jumps full height');
+    expect(out.punchMarker > 0.5, 'the punch button lands a hit');
+    await ctx.close();
+  }
+
+  /* ----------------------------------------------------------- guest */
+  if (only.includes('guest')) {
+    const hc = await browser.newContext({ viewport: { width: 800, height: 500 } });
+    const gc = await browser.newContext({ viewport: { width: 800, height: 500 } });
+    const host = await hc.newPage();
+    const guest = await gc.newPage();
+    watch(host, 'host');
+    watch(guest, 'guest');
+    await host.goto(base, { waitUntil: 'domcontentloaded' });
+    await host.waitForSelector('#menu:not([hidden])', { timeout: 120000 });
+    await host.fill('#mpName', 'FeelHost');
+    await Promise.all([host.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 }), host.click('#mpHost')]);
+    await host.waitForSelector('#hud:not([hidden])', { timeout: 120000 });
+    await host.waitForFunction(() => window.__GH_NET__?.role === 'host' && !!window.__GH_NET__.room, null, { timeout: 30000 });
+    const room = await host.evaluate(() => window.__GH_NET__.room);
+    await guest.goto(base + (base.includes('?') ? '&' : '?') + 'join=' + room, { waitUntil: 'domcontentloaded' });
+    await guest.waitForSelector('#menu:not([hidden])', { timeout: 120000 });
+    await guest.waitForFunction((c) => document.getElementById('mpCode')?.value === c, room, { timeout: 10000 });
+    await guest.fill('#mpName', 'FeelGuest');
+    await guest.click('#mpJoin');
+    await guest.waitForFunction(() => { const h = document.getElementById('hud'); return location.search.includes('mp=1') && h && !h.hidden && window.__GH_NET__?.role === 'client' && window.__GH_NET__.connected; }, null, { timeout: 120000 });
+    await guest.evaluate(installHelpers);
+    await host.evaluate(() => { const D = window.__GH_DEBUG__; D.god(true); D.storm(true); D.storm(false); D.setDay(0.25); D.teleport(0, 6); D.look(0, -0.2); D.spawn('cow', 1); });
+    await guest.waitForTimeout(1500);
+    report.guest = await guest.evaluate(async () => {
+      const H = window.__FEEL__, D = H.D, N = window.__GH_NET__;
+      const out = { role: N.role, connected: N.connected };
+      D.fx.clear();
+      D.fx.burst(D.state.x, 1.4, D.state.z - 4, 0xffd76a, 20);
+      await H.frames(2);
+      const mesh = D.fx.meshes[0], arr = mesh.instanceMatrix.array;
+      const y0 = arr[13];
+      out.burst = D.feel.particles.chips;
+      await H.sleep(150);
+      out.speckMoved = H.round(Math.abs(arr[13] - y0), 3);
+      await H.sleep(1500);
+      out.afterFade = D.feel.particles.chips;
+      H.key('keydown', 'w');
+      const r = await H.record(900, (c, f) => [c.v, f.particles.chips + f.particles.soft]);
+      H.key('keyup', 'w');
+      out.walk = H.round(H.med(r.slice(Math.floor(r.length / 2)).map((q) => q[0])), 2);
+      out.walkDust = Math.max(...r.map((q) => q[1]));
+      /* a swing at the air: the fist and the camera answer at once */
+      D.gear('none');
+      H.key('keydown', 'e'); H.key('keyup', 'e');
+      out.punchT = D.modes.punchT;
+      await H.sleep(500);
+      /* the same punch at the cow the host spawned near the start */
+      const cow = D.nearest('cow');
+      out.cow = !!cow;
+      if (cow) {
+        D.teleport(cow.x, cow.z + 2.2); D.look(0, -0.3);
+        await H.frames(2);
+        H.key('keydown', 'e'); H.key('keyup', 'e');
+        const m = document.getElementById('hitmark');
+        const q = await H.record(400, (c, f) => [+m.style.opacity, f.popY, f.trauma]);
+        out.marker = Math.max(...q.map((x) => x[0]));
+        out.squash = H.round(Math.min(...q.map((x) => x[1])), 3);
+      }
+      D.gear('gun');
+      await H.sleep(400);
+      H.key('keydown', 'e'); H.key('keyup', 'e');
+      const g = await H.record(400, (c, f) => f.gunKick);
+      out.recoil = H.round(Math.max(...g));
+      return out;
+    });
+    const g = report.guest;
+    expect(g.role === 'client' && g.burst >= 18 && g.speckMoved > 0.05 && g.afterFade === 0, 'particles fly and die on a guest');
+    expect(Math.abs(g.walk - 5.8) < 0.1 && g.walkDust > 0, 'a guest walks at full speed and kicks up dust');
+    expect(g.punchT > 0.2, 'a guest sees its own fist swing');
+    expect(g.cow && g.marker > 0.5 && g.squash < 0.95, 'a guest gets hit feedback');
+    expect(g.recoil > 0.5, 'a guest feels the recoil');
+    await hc.close();
+    await gc.close();
+  }
 } catch (e) {
   errors.push('fatal: ' + e.message);
 } finally {
-  await browser.close();
+  /* closing Chrome sometimes never resolves on macOS: do not wait for it forever */
+  await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
 }
 clearTimeout(watchdog);
 report.failed = failed;
