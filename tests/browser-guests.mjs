@@ -212,9 +212,19 @@ async function setup() {
   await guest.evaluate(() => document.getElementById('mpJoin').click());
   await guest.waitForURL(/\?mp=1/, { timeout: 120000, waitUntil: 'domcontentloaded' });
   await joined();
+  /* nobody has moved yet: the guest stands next to the host, not inside it */
+  await checkApart('the guest starts');
+  if (SHOTS) { await sleep(1200); await shot(guest, 'joined'); }
   const via = await host.evaluate(() => window.__GH_NET__.debug.peers[0]);
   log('room', room, 'transport', via.relay ? 'relay' : `webrtc ${via.pc}, ${via.state}`);
   if (via.relay && process.env.GAME_ALLOW_RELAY !== '1') throw new Error('the peers fell back to the HTTP relay; WebRTC was not tested');
+}
+/* both on the usual spot's few metres, clear of each other, and both sides agree */
+async function checkApart(what) {
+  const g = await me(guest), h = await me(host);
+  const d = Math.hypot(g.x - h.x, g.z - h.z);
+  check(d >= 1.5 && Math.hypot(g.x, g.z - 6) <= 3, `${what} beside the host (${d.toFixed(1)} m)`);
+  await until(host, ([x, z]) => { const a = window.__GH_NET__.actors[0]; return Math.hypot(a.x - x, a.z - z) < 0.5; }, [g.x, g.z], 'and the host has it there');
 }
 async function joined() {
   await guest.waitForFunction(() => window.__GH_NET__?.state === 'play' && window.__GH_NET__.connected && window.__GH_NET__.remoteCount > 0, null, { timeout: 120000, polling: 100 });
@@ -429,8 +439,11 @@ const SCENARIOS = {
     await host.evaluate((i) => window.__GH_NET__.harm(i, 99), guestId);
     await until(host, (i) => { const N = window.__GH_NET__; return N.actors[0].dead && !N.find('bunny').find((o) => o.id === i).held; }, bunny, 'a dead carrier drops it');
     await until(guest, () => window.__GH_NET__.state === 'dead' && !window.__GH_NET__.me.holding, null, 'the guest knows');
+    await move(host, 0, 6);
+    await until(guest, () => { const a = window.__GH_NET__.actors[0]; return Math.hypot(a.x, a.z - 6) < 0.3; }, null, 'the host stands where players respawn');
     await press(guest, 'respawn');
     await until(host, () => !window.__GH_NET__.actors[0].dead && window.__GH_NET__.actors[0].hp === 10, null, 'and respawns');
+    await checkApart('the guest respawns');
   },
 
   async ride() {
