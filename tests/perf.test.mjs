@@ -274,6 +274,50 @@ test('dispose frees what bake made, and sweep finds models that left the scene',
   assert.equal(baker.tracked, 1);
 });
 
+test('a geometry shared between living models is freed with the last of them only', () => {
+  const baker = createBaker({ THREE });
+  const shared = new THREE.BoxGeometry(.1, .1, .1);
+  let freed = 0;
+  shared.addEventListener('dispose', () => freed++);
+  const make = () => {
+    const g = new THREE.Group(), wing = new THREE.Mesh(shared, std(0xffffff));
+    g.add(wing); g.add(box(.2, .2, .2, std(0x222222))); g.userData = { wing };
+    return g;
+  };
+  const a = baker.bake(make()), b = baker.bake(make());
+  baker.dispose(a);
+  baker.dispose(a);
+  assert.equal(freed, 0);
+  baker.dispose(b);
+  assert.equal(freed, 1);
+  /* never baked: its geometry may belong to a cache, so it is left alone */
+  baker.dispose(make());
+  assert.equal(freed, 1);
+});
+
+test('baking gives the same pose before or after animateEntity has moved the body into userData.rig', () => {
+  const rigUp = g => {
+    const rig = new THREE.Group(); rig.rotation.order = 'YXZ';
+    while (g.children.length) rig.add(g.children[0]);
+    g.add(rig); g.userData.rig = rig;
+  };
+  const pose = c => {
+    const rig = c.g.userData.rig;
+    rig.position.y = .1; rig.rotation.set(.3, 0, .1); rig.scale.set(1.02, 1.01, 1);
+    c.head.rotation.x = .9; c.tail.rotation.z = .4; c.legs.forEach((l, i) => { l.rotation.x = .3 - .2 * i; });
+    c.g.position.set(3, 0, -7); c.g.rotation.y = 1.1;
+  };
+  const raw = buildCritter(), first = buildCritter(), after = buildCritter();
+  rigUp(raw.g);
+  createBaker({ THREE }).bake(first.g); rigUp(first.g);
+  rigUp(after.g); pose(after); createBaker({ THREE }).bake(after.g);
+  pose(raw); pose(first);
+  const want = worldTriangles(raw.g);
+  assertSameTriangles(worldTriangles(first.g), want);
+  assertSameTriangles(worldTriangles(after.g), want);
+  assert.equal(countMeshes(after.g), countMeshes(first.g));
+});
+
 test('boundInstanced gives a frozen InstancedMesh a sphere around all its instances', () => {
   const baker = createBaker({ THREE });
   const geo = new THREE.BoxGeometry(1, 1, 1);
