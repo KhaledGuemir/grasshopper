@@ -61,13 +61,16 @@ for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.3,2+((i*7)%5
 const pivot=(parent,x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;};
 const shade=(g,on)=>{g.traverse(o=>{if(o.isMesh){o.castShadow=on!==false;o.receiveShadow=true;}});return g;};
 const qc=document.createElement('canvas');qc.width=qc.height=256;const qg=qc.getContext('2d');
-qg.fillStyle='#4a3d68';qg.fillRect(0,0,256,256);qg.fillStyle='#e6e0f4';qg.textAlign='center';qg.textBaseline='middle';qg.font='900 104px Arial Black,Arial,sans-serif';
-[[46,48],[160,48],[103,128],[210,128],[46,208],[160,208]].forEach(p=>qg.fillText('?',p[0],p[1]));
+qg.fillStyle='#a8a8a8';qg.fillRect(0,0,256,256);qg.fillStyle='#ffffff';qg.textAlign='center';qg.textBaseline='middle';qg.font='900 84px Arial Black,Arial,sans-serif';
+[[64,64],[192,192]].forEach(p=>qg.fillText('?',p[0],p[1]));
 const qPatternTex=new THREE.CanvasTexture(qc);qPatternTex.wrapS=qPatternTex.wrapT=THREE.RepeatWrapping;
 const qBadgeMat=new THREE.MeshBasicMaterial({color:0x2c2340,side:THREE.DoubleSide});
 const kit=createMeshKit(THREE);
 const vm=createViewModel({THREE,kit,std});
-const body=createPlayerBody({THREE,kit,std,pivot,shade,qPatternTex,qBadgeMat});
+const body=createPlayerBody({THREE,kit,std,qPatternTex,qBadgeMat});
+const LOOKS={unknown:{key:'unknown',scale:.94,skin:0xb9b6c4,hair:0x35251a,eye:0x16120e,shirt:0x5a4b7a,pants:0x463a61,hairStyle:'short',hat:'none'},
+  female:{key:'female',scale:.82,skin:0xf2c7a5,hair:0x5a2f18,eye:0x16120e,shirt:0xd85c8a,pants:0xb64b74,hairStyle:'long',hat:'none'},
+  male:{key:'male',scale:.94,skin:0xe9b98e,hair:0x35251a,eye:0x16120e,shirt:0x3f6d4a,pants:0x2f5639,hairStyle:'short',hat:'straw'}};
 /* the same view-model roots as lib/game.js */
 const mk=(x,y,z,rx,ry,rz)=>{const g=new THREE.Group();g.position.set(x,y,z);g.rotation.set(rx||0,ry||0,rz||0);camera.add(g);return g;};
 const roots={fist:mk(.30,-.34,-.62),fistLeft:mk(-.30,-.34,-.62),hand:mk(.32,-.34,-.62),carry:mk(0,0,0),
@@ -89,9 +92,10 @@ const stage={THREE,scene,camera,renderer,vm,body,roots,kit,sun,hemi,avatars,
     roots.fist.visible=m==='idle';roots.fistLeft.visible=m==='idle'||m==='sword'||m==='palm'||m==='hug'||m==='over';
     roots.hand.visible=m==='palm'||m==='hug'||m==='over';roots.sword.visible=m==='sword';roots.gun.visible=m==='gun';roots.rod.visible=m==='rod';
     for(let i=0;i<40;i++)vm.update(.05,s);},
-  avatar(key,look,pose,x,z,ry){const g=body.build(key||'male',look);g.position.set(x||0,0,z||0);g.rotation.y=ry||0;scene.add(g);
+  avatar(key,look,pose,x,z,ry){const g=body.build();body.setLook(g,Object.assign({},LOOKS[key||'male'],look));g.position.set(x||0,0,z||0);g.rotation.y=ry||0;scene.add(g);
     avatars.push(g);if(pose)stage.pose(g,pose);return g;},
-  pose(g,o,n){for(let i=0;i<(n||60);i++)body.pose(g.userData,Object.assign({dt:1/60},o));},
+  pose(g,o,n){/* walkT leads up to the asked value at the asked rate, so runs read as runs */
+    const k=n||60,rate=(o.run?12:9)*(o.mv||0);for(let i=1;i<=k;i++)body.pose(g.userData,Object.assign({dt:1/60},o,{walkT:(o.walkT||0)+100-(k-i)*rate/60}));},
   /* one arm on its own, from four sides in one picture */
   views:null,
   closeup(which,pose,d,wrist){const rig=vm.hands[which||'R'];scene.add(rig.root);rig.root.position.set(0,1.5,0);rig.root.quaternion.set(0,0,0,1);rig.wrist.quaternion.set(0,0,0,1);
@@ -101,7 +105,9 @@ const stage={THREE,scene,camera,renderer,vm,body,roots,kit,sun,hemi,avatars,
     d=d||.36;const c=[0,1.5,-.07];
     stage.views=[[0,1.25],[1.57,.12],[3.6,.35],[-.9,-.75]].map(v=>({pos:[c[0]+Math.sin(v[0])*Math.cos(v[1])*d,c[1]+Math.sin(v[1])*d,c[2]+Math.cos(v[0])*Math.cos(v[1])*d],at:c}));},
   /* several cameras in a grid: [{pos:[x,y,z],at:[x,y,z]}] */
-  sheet(views){stage.views=views;},
+  sheet(views){stage.views=views;Object.values(roots).forEach(r=>{r.visible=false;});},
+  /* a grid of poses: [[key, look, pose], ...] each seen from angle a */
+  poses(list,a,d,h){stage.sheet(list.map((q,i)=>{const x=i*40;stage.avatar(q[0],q[1],q[2],x,0,0);const v=q[3]==null?(a||0):q[3];d=d||3.6;return {pos:[x+Math.sin(v)*d,h||1.5,Math.cos(v)*d],at:[x,.95,0],fov:42};}));sun.position.set(30,60,25);const c=sun.shadow.camera;c.left=-600;c.right=600;sun.castShadow=false;return list.length;},
   /* express a camera-space placement in a root's own frame: returns {pos,rot} to paste into vm.T */
   inRoot(name,pos,rot){stage.rootPose(0);const r=roots[name];r.updateMatrix();
     const m=new THREE.Matrix4().compose(new THREE.Vector3().fromArray(pos),new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0],rot[1],rot[2])),new THREE.Vector3(1,1,1));
