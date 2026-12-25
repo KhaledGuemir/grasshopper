@@ -222,6 +222,40 @@ test('rain builds one culler-exempt mesh and scales with the tier', () => {
   assert.equal(rain.mesh.visible, false, 'under a roof');
 });
 
+test('rain drifts at the wind\'s own speed however long the session has run', () => {
+  const wind = createWind({ THREE });
+  const rain = createRain({ THREE, scene, camera, renderer });
+  const { uOff, uVel } = rain.mesh.material.uniforms;
+  const tint = new THREE.Color(0.5, 0.5, 0.5), prev = new THREE.Vector3(), dt = 1 / 60;
+  /* fade in over 4.5 s like the game, then a minute of full storm */
+  for (const start of [0, 120, 300, 590, 3600]) {
+    rain.update(start, 0);
+    let first = true;
+    for (let i = 0; i < 65 * 60; i++) {
+      const t = start + i * dt, s = Math.min(1, (i * dt) / 4.5);
+      wind.update(t, s);
+      prev.copy(uOff.value);
+      rain.update(t, s, wind.dir, wind.power, tint, 0);
+      if (s <= 0.02) continue;
+      if (first) { first = false; assert.equal(uOff.value.length(), 0, 'each shower starts from zero'); continue; }
+      const drift = Math.hypot(uOff.value.x - prev.x, uOff.value.z - prev.z) / dt;
+      const slant = Math.hypot(uVel.value.x, uVel.value.z);
+      assert.ok(Math.abs(drift - slant) < 0.01, `t=${t}: drifts at ${drift}, streaks point along ${slant}`);
+      assert.ok(drift < 14, `t=${t}: ${drift} m/s`);
+      if (s === 1) assert.ok(drift > 10, `t=${t}: ${drift} m/s`);
+      assert.ok(Math.abs((prev.y - uOff.value.y) / dt - 25) < 0.01, 'falls at 25 m/s');
+    }
+  }
+  /* a stalled tab, or a clock that was reset, must not fling the drops */
+  prev.copy(uOff.value);
+  rain.update(9000, 1, wind.dir, wind.power, tint, 0);
+  assert.ok(uOff.value.distanceTo(prev) < 3);
+  prev.copy(uOff.value);
+  rain.update(1, 1, wind.dir, wind.power, tint, 0);
+  assert.equal(uOff.value.distanceTo(prev), 0);
+  assert.doesNotMatch(rain.mesh.material.vertexShader, /uTime/);
+});
+
 test('gfx tier 0 draws straight to the canvas and never allocates a target', () => {
   /* the smallest renderer that satisfies createGfx: enough to prove the
      no-post path and the public API without a GL context */
