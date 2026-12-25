@@ -52,6 +52,9 @@ test('sky replaces the global fog chunks and reaches every fogged shader', () =>
   assert.match(C.lights_fragment_begin, /directLight\.color \*= wcCloudShade\( geometry\.position \)/);
   assert.match(C.shadowmap_pars_fragment, /wcEdge/);
   assert.match(C.emissivemap_fragment, /wcPane/);
+  /* merged scenery brings its parts' window seeds along */
+  assert.match(C.fog_pars_vertex, /attribute float wcOrigin;/);
+  assert.match(C.fog_vertex, /wcSeed = .*\+ wcOrigin;/);
   let fogged = 0;
   for (const name in THREE.ShaderLib) {
     const u = THREE.ShaderLib[name].uniforms;

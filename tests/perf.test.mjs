@@ -251,6 +251,15 @@ test('static bake folds groups into the root, freezes it and keeps kept parts li
   assert.equal(rotor.matrixAutoUpdate, true);
   assert.equal(rotor.parent, turbine);
   assert.equal(baker.tracked, 0);
+  /* each part keeps its own window seed: where it stood, folded into 0..1 */
+  const merged = chunk.children.find(c => c.isMesh).geometry, seeds = merged.attributes.wcOrigin;
+  assert.equal(seeds.count, merged.attributes.position.count);
+  const distinct = new Set(seeds.array);
+  assert.equal(distinct.size, 11);
+  for (const v of distinct) assert.ok(v >= 0 && v <= 1);
+  /* a model that moves has a place of its own */
+  const cow = buildCritter(); baker.bake(cow.g);
+  cow.g.traverse(o => { if (o.isMesh) assert.equal(o.geometry.attributes.wcOrigin, undefined); });
 });
 
 test('dispose frees what bake made, and sweep finds models that left the scene', () => {
