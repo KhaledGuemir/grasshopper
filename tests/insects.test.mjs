@@ -661,10 +661,10 @@ test('an insect the player kills is gone at once and its kind stays away for a w
     assert.equal(w.bugs.slay(e), false, `${kind} dies once`);
   }
   w.run(1);
-  for (const k of NEW_KINDS) w.bugs.debug.wipe(k);
+  for (const k of INSECT_KINDS) w.bugs.debug.wipe(k);
   for (let i = 0; i < 5; i++) { w.run(4); w.bugs.topUp(30); }
   const early = w.bugs.counts();
-  assert.equal(NEW_KINDS.reduce((n, k) => n + early[k], 0), 0, 'none are back within twenty seconds');
+  assert.equal(NEW_KINDS.reduce((n, k) => n + early[k], early.ant), 0, 'none are back within twenty seconds');
   w.run(40);
   for (let i = 0; i < 5; i++) w.bugs.topUp(30);
   const late = w.bugs.counts();

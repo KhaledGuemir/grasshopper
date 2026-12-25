@@ -485,7 +485,7 @@ async function main() {
   /* each player's chosen colours must be what the other device sees */
   for (const [page, hex] of [[host, '#2040c0'], [client, '#c02040']]) {
     await page.bringToFront();
-    await page.waitForFunction((v) => window.__GH_NET__?.remotes[0]?.look?.includes(v), hex, { timeout: 20000 });
+    await page.waitForFunction((v) => window.__GH_NET__?.remotes[0]?.worn?.includes(v), hex, { timeout: 20000 });
   }
   await host.bringToFront();
   log('avatar looks synced both ways');
