@@ -1,0 +1,3 @@
+import fs from 'node:fs';
+for (const f of process.argv.slice(2)) { const o = JSON.parse(fs.readFileSync(f)); console.log('==', f.split('/').pop(), 'gpu busy before', o.gpuUtilOthersBefore, JSON.stringify(o.result.bake), o.errors.length ? o.errors : ''); 
+for (const r of o.result.rows) console.log(r.variant.padEnd(13), String(r.n).padStart(5), 'calls', String(r.calls).padStart(5), 'tris', String(r.triangles).padStart(8), '| frame', r.frameMs.min.toFixed(2), r.frameMs.med.toFixed(2), r.frameMs.max.toFixed(2), '| submit', r.cpuSubmitMs.min.toFixed(2), r.cpuSubmitMs.med.toFixed(2), '| query', r.timerQueryMs, '| KB', (r.geometryBytes / 1024).toFixed(0), (r.instanceBytes / 1024).toFixed(0)); }

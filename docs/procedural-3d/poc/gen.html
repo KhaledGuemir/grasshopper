@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>gen: CPU generation cost and fingerprints</title>
+<script type="module">
+/* ?worker=1 runs the same bench in a module Worker. Results in window.__RESULT__. */
+import { genbench } from './lib/genbench.js';
+const q = new URLSearchParams(location.search), o = { reps: Number(q.get('reps')) || 15 };
+const wrap = (r) => { window.__RESULT__ = Object.assign({ where: q.get('worker') ? 'worker' : 'main', ua: navigator.userAgent, isolated: self.crossOriginIsolated }, r); };
+try { if (q.get('worker')) { const w = new Worker('./gen-worker.js', { type: 'module' }); w.onmessage = (e) => wrap(e.data); w.onerror = (e) => { window.__RESULT__ = { error: String(e.message) }; }; w.postMessage(o); } else setTimeout(() => wrap(genbench(o)), 50); }
+catch (e) { window.__RESULT__ = { error: String(e.stack) }; }
+</script>

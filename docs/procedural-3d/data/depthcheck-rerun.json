@@ -1,0 +1,469 @@
+{
+  "page": "mixed.html?mode=depthcheck",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    27,
+    9
+  ],
+  "gpuUtilAtEnd": 14,
+  "when": "2026-12-25T17:07:55.527Z",
+  "result": {
+    "mode": "depthcheck",
+    "bandsMetres": [
+      [
+        12,
+        20
+      ],
+      [
+        20,
+        50
+      ],
+      [
+        50,
+        150
+      ],
+      [
+        150,
+        280
+      ]
+    ],
+    "unit": "% of pixels showing the wrong surface",
+    "logDepthBufFC": 0.17464615842029552,
+    "rows": [
+      {
+        "delta": 0.1,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "delta": 0.02,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "delta": 0.005,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "delta": 0.002,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "delta": 0.001,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          0,
+          0,
+          62.14
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          0,
+          0,
+          65.4
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "delta": 0.0005,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          0,
+          4.93,
+          100
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          0,
+          9.61,
+          100
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "delta": 0.0002,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          0,
+          41.43,
+          100
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          0,
+          56.79,
+          100
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "delta": 0.00005,
+        "bad_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bad_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "lin_planeAbove": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lin_planeBelow": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "sdf_planeAbove": [
+          0,
+          22.43,
+          100,
+          100
+        ],
+        "sdf_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mesh_planeAbove": [
+          0,
+          42.86,
+          100,
+          100
+        ],
+        "mesh_planeBelow": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "dbg": [],
+    "dbgRun": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "gl": {
+      "webgl2": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "glsl": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 4,
+      "timerQuery": true,
+      "conservativeDepth": true,
+      "clipControl": true,
+      "floatRT": true,
+      "crossOriginIsolated": true,
+      "webgpu": true,
+      "three": "128"
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,37 @@
+{
+  "page": "world.html?mode=shot&view=far",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    48,
+    42
+  ],
+  "gpuUtilAtEnd": 52,
+  "when": "2026-12-25T17:06:01.787Z",
+  "result": {
+    "mode": "shot",
+    "view": "far",
+    "count": {
+      "trees": 647,
+      "rocks": 557
+    },
+    "chunks": 134,
+    "landKB": 4961,
+    "propKB": 253,
+    "chunkMs": {
+      "n": 134,
+      "min": 0.015,
+      "med": 0.025,
+      "max": 2.295,
+      "mean": 0.0684
+    },
+    "totalBuildMs": 9.2,
+    "calls": 48,
+    "triangles": 935236,
+    "eyeY": 67.33519418610086
+  },
+  "errors": []
+}

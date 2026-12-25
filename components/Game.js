@@ -191,7 +191,7 @@ export default function Game() {
           </div>
           <div className="pill stat" id="foundPill" title="Kinds of creatures you have lifted or ridden">
             <span className="k">Found</span>
-            <b id="foundN">0/29</b>
+            <b id="foundN">0/51</b>
           </div>
           <div className="pill stat" id="timePill" title="Time of day">
             <span className="k">Time</span>
@@ -552,6 +552,26 @@ export default function Game() {
               <option value="butterfly">Butterfly</option>
               <option value="bird">Bird</option>
               <option value="ant">Ant</option>
+              <option value="dragonfly">Dragonfly</option>
+              <option value="firefly">Firefly</option>
+              <option value="ladybug">Ladybug</option>
+              <option value="beetle">Beetle</option>
+              <option value="dungbeetle">Dung Beetle</option>
+              <option value="moth">Moth</option>
+              <option value="mantis">Praying Mantis</option>
+              <option value="cicada">Cicada</option>
+              <option value="cricket">Cricket</option>
+              <option value="mosquito">Mosquito</option>
+              <option value="wasp">Wasp</option>
+              <option value="caterpillar">Caterpillar</option>
+              <option value="orbweaver">Orb-weaver Spider</option>
+              <option value="jumpspider">Jumping Spider</option>
+              <option value="tarantula">Tarantula</option>
+              <option value="scorpion">Scorpion</option>
+              <option value="snail">Snail</option>
+              <option value="earthworm">Earthworm</option>
+              <option value="pillbug">Pill Bug</option>
+              <option value="housefly">Housefly</option>
               <option value="human">Human</option>
               <option value="farmer">Farmer</option>
               <option value="traveler">Traveler</option>

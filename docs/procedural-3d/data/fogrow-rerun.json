@@ -1,0 +1,366 @@
+{
+  "page": "mixed.html?mode=fogrow",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    0,
+    10
+  ],
+  "gpuUtilAtEnd": 11,
+  "when": "2026-12-25T17:07:56.793Z",
+  "result": {
+    "mode": "fogrow",
+    "note": "RGB 0-255 at the same pixel, mesh sphere vs SDF sphere placed at the same spot",
+    "worstDiff": 1,
+    "rows": [
+      {
+        "distance": 30,
+        "centre": {
+          "mesh": [
+            246,
+            86,
+            59
+          ],
+          "sdf": [
+            246,
+            86,
+            59
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            255,
+            130,
+            89
+          ],
+          "sdf": [
+            255,
+            130,
+            89
+          ],
+          "maxDiff": 0
+        },
+        "lower": {
+          "mesh": [
+            86,
+            30,
+            22
+          ],
+          "sdf": [
+            86,
+            30,
+            22
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            214,
+            75,
+            52
+          ],
+          "sdf": [
+            215,
+            75,
+            52
+          ],
+          "maxDiff": 1
+        },
+        "right": {
+          "mesh": [
+            255,
+            98,
+            67
+          ],
+          "sdf": [
+            255,
+            98,
+            67
+          ],
+          "maxDiff": 0
+        }
+      },
+      {
+        "distance": 80,
+        "centre": {
+          "mesh": [
+            214,
+            76,
+            53
+          ],
+          "sdf": [
+            214,
+            76,
+            53
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            255,
+            125,
+            86
+          ],
+          "sdf": [
+            255,
+            126,
+            87
+          ],
+          "maxDiff": 1
+        },
+        "lower": {
+          "mesh": [
+            67,
+            24,
+            18
+          ],
+          "sdf": [
+            67,
+            24,
+            18
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            165,
+            59,
+            42
+          ],
+          "sdf": [
+            165,
+            59,
+            42
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            255,
+            97,
+            67
+          ],
+          "sdf": [
+            255,
+            97,
+            67
+          ],
+          "maxDiff": 0
+        }
+      },
+      {
+        "distance": 150,
+        "centre": {
+          "mesh": [
+            178,
+            88,
+            77
+          ],
+          "sdf": [
+            178,
+            88,
+            77
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            255,
+            133,
+            107
+          ],
+          "sdf": [
+            255,
+            133,
+            107
+          ],
+          "maxDiff": 0
+        },
+        "lower": {
+          "mesh": [
+            81,
+            55,
+            55
+          ],
+          "sdf": [
+            81,
+            55,
+            55
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            124,
+            70,
+            66
+          ],
+          "sdf": [
+            124,
+            70,
+            66
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            248,
+            114,
+            94
+          ],
+          "sdf": [
+            248,
+            114,
+            94
+          ],
+          "maxDiff": 0
+        }
+      },
+      {
+        "distance": 240,
+        "centre": {
+          "mesh": [
+            148,
+            131,
+            138
+          ],
+          "sdf": [
+            148,
+            131,
+            138
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            228,
+            160,
+            158
+          ],
+          "sdf": [
+            228,
+            161,
+            158
+          ],
+          "maxDiff": 1
+        },
+        "lower": {
+          "mesh": [
+            111,
+            120,
+            131
+          ],
+          "sdf": [
+            111,
+            119,
+            131
+          ],
+          "maxDiff": 1
+        },
+        "left": {
+          "mesh": [
+            128,
+            127,
+            137
+          ],
+          "sdf": [
+            128,
+            127,
+            137
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            196,
+            148,
+            149
+          ],
+          "sdf": [
+            196,
+            148,
+            149
+          ],
+          "maxDiff": 0
+        }
+      },
+      {
+        "distance": 340,
+        "centre": {
+          "mesh": [
+            142,
+            172,
+            191
+          ],
+          "sdf": [
+            142,
+            172,
+            191
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            182,
+            186,
+            201
+          ],
+          "sdf": [
+            182,
+            186,
+            201
+          ],
+          "maxDiff": 0
+        },
+        "lower": {
+          "mesh": [
+            135,
+            171,
+            191
+          ],
+          "sdf": [
+            135,
+            170,
+            191
+          ],
+          "maxDiff": 1
+        },
+        "left": {
+          "mesh": [
+            143,
+            176,
+            196
+          ],
+          "sdf": [
+            143,
+            176,
+            196
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            165,
+            178,
+            194
+          ],
+          "sdf": [
+            165,
+            178,
+            194
+          ],
+          "maxDiff": 0
+        }
+      }
+    ],
+    "fog": [
+      60,
+      380
+    ]
+  },
+  "errors": []
+}

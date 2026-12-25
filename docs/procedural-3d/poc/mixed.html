@@ -1,0 +1,285 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mixed: SDF impostors + three meshes</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+/* SDF impostors living in an ordinary three r128 scene set up like the game.
+ *   ?mode=correct | nodepth | steps | composer | gfx | depthcheck | msaadepth
+ *   &view=near|fog|edge   camera preset
+ */
+import { THREE, GAME, params, makeRenderer, makeWorld, std, glInfo, done, fail } from './lib/common.js';
+import { sdfImpostor, MAP_TREE, TREE_BOUNDS, MAP_ROCK, ROCK_BOUNDS, MAP_BLOB, BLOB_BOUNDS, MAP_SPHERE, MAP_SLAB } from './lib/sdf.js';
+
+const P = params(), mode = P.mode || 'correct';
+try {
+  const renderer = makeRenderer({ antialias: P.aa !== 0, pixelRatio: P.pr || 1 });
+  const W = makeWorld(renderer);
+  const { scene, camera } = W;
+  const writeDepth = mode !== 'nodepth';
+  const defs = mode === 'steps' ? { SHOW_STEPS: 1 } : {};
+
+  if (mode === 'depthcheck') { await depthCheck(renderer, W); }
+  else if (mode === 'fogrow') { fogRow(); }
+  else {
+    buildScene();
+    if (P.view === 'fog') W.setCam(0, GAME.eye, 6, 0, -0.02);
+    else if (P.view === 'edge') W.setCam(2.2, 1.4, -5.2, 0.0, 0.05);
+    else W.setCam(0.5, GAME.eye + 0.5, 0, 0, -0.12);
+
+    let info = { mode, gl: glInfo(renderer) };
+    if (mode === 'composer') info.composer = await viaComposer();
+    else if (mode === 'gfx') info.gfx = await viaGameGfx();
+    else if (mode === 'msaadepth') info.msaadepth = msaaDepthTexture();
+    else { renderer.render(scene, camera); renderer.render(scene, camera); }
+    info.calls = renderer.info.render.calls; info.triangles = renderer.info.render.triangles; info.programs = renderer.info.programs.length;
+    const gl = renderer.getContext(); info.glError = gl.getError();
+    done(info);
+  }
+
+  function buildScene() {
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(700, 40), new THREE.MeshStandardMaterial({ color: 0x5fae3d, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
+
+    /* 1. lighting match: mesh sphere (left) and SDF sphere (right), same colour, same lights */
+    add(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshStandardMaterial({ color: 0xb9b2a4, roughness: 0.92, metalness: 0 })), -4.6, 1, -9);
+    const sph = sdfImpostor({ map: MAP_SPHERE, half: [1.02, 1.02, 1.02], defines: Object.assign({ SDF_COLOR: 'vec3(0.7255, 0.6980, 0.6431)' }, defs), writeDepth });
+    add(sph.mesh(), -2.3, 1, -9);
+
+    /* 2. mutual occlusion: a mesh post through the SDF blob, the blob through a mesh wall */
+    const blobU = { uTime: { value: 0.6 } };
+    const blob = sdfImpostor({ map: MAP_BLOB, ...BLOB_BOUNDS, uniforms: blobU, defines: defs, writeDepth });
+    const b = add(blob.mesh(), 1.2, 0, -8); b.scale.setScalar(1.6);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.4, 0.28), std(0xd8452e)), 1.2, 2.2, -7.2).rotation.z = 0.5;
+    add(new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.5, 0.22), std(0x8a6a48)), 1.6, 0.75, -8.2).rotation.y = 0.35;
+
+    /* 3. the game's tree as meshes (left) and as an SDF (right) */
+    const tree = new THREE.Group();
+    const tg = new THREE.CylinderGeometry(0.35, 0.5, 3, 6); tg.translate(0, 1.5, 0);
+    const f1 = new THREE.ConeGeometry(2.3, 3.4, 6); f1.translate(0, 3.9, 0);
+    const f2 = new THREE.ConeGeometry(1.7, 2.8, 6); f2.translate(0, 5.8, 0);
+    tree.add(new THREE.Mesh(tg, std(0x7a4f2b)), new THREE.Mesh(f1, std(0x38783a)), new THREE.Mesh(f2, std(0x38783a)));
+    tree.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    tree.position.set(6.2, 0, -13); scene.add(tree);
+    const st = sdfImpostor({ map: MAP_TREE, ...TREE_BOUNDS, defines: defs, writeDepth });
+    add(st.mesh(), 11.2, 0, -13);
+
+    /* 4. SDF rock half-buried in a mesh crate, and one in the open that takes a mesh's shadow */
+    const rock = sdfImpostor({ map: MAP_ROCK, ...ROCK_BOUNDS, defines: defs, writeDepth });
+    const r1 = add(rock.mesh(), -1.4, 0, -5.2); r1.scale.setScalar(1.2);
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), std(0xc9a05a)), -2.3, 0.6, -5.0).rotation.y = 0.4;
+    const r2 = add(rock.mesh(), 3.6, 0, -4.6); r2.rotation.y = 1.1;
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), std(0x6c6a66)), 4.9, 1.7, -3.9);
+
+    /* 5. fog: pairs of r=5 spheres (mesh | SDF) at 60, 140, 230 and 330 m */
+    const far = sdfImpostor({ map: MAP_SPHERE, half: [1.02, 1.02, 1.02], defines: Object.assign({ SDF_COLOR: 'vec3(0.85, 0.30, 0.22)' }, defs), writeDepth, steps: 48 });
+    [60, 140, 230, 330].forEach((d) => {
+      const s = d / 14;
+      add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshStandardMaterial({ color: 0xd94c38, roughness: 0.92, metalness: 0 })), -d * 0.18 - s, s, -d).scale.setScalar(s);
+      add(far.mesh(), -d * 0.18 + s * 1.05, s, -d).scale.setScalar(s);
+    });
+    window.__blobU = blobU;
+  }
+
+  /* fog and lighting agreement: a mesh sphere and an SDF sphere side by side at five distances;
+     the colour at the same point on each is read back and compared */
+  function fogRow() {
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 40), new THREE.MeshStandardMaterial({ color: 0x5fae3d, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    W.setCam(0, GAME.eye, 0, 0, 0.03);
+    if (P.nohemi) scene.remove(W.hemi);
+    if (P.nosun) scene.remove(W.sun);
+    if (P.nofog) scene.fog = null;
+    const far = sdfImpostor({ map: MAP_SPHERE, half: [1.02, 1.02, 1.02], defines: { SDF_COLOR: 'vec3(0.8510, 0.2980, 0.2196)' }, steps: 48 });
+    const meshMat = new THREE.MeshStandardMaterial({ color: 0xd94c38, roughness: 0.92, metalness: 0 });
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { stencilBuffer: true });
+    const pairs = [];
+    [[30, -30], [80, -15], [150, 0], [240, 15], [340, 30]].forEach(([d, deg]) => {
+      const a = THREE.MathUtils.degToRad(deg), r = d * 0.055, cx = Math.sin(a) * d, cz = -Math.cos(a) * d;
+      /* the pair straddles the direction a; offset sideways along the tangent */
+      const tx = 1, tz = 0;                 /* sideways along X only: three's fog uses view-space depth, keep it equal for both */
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), meshMat); m.scale.setScalar(r); m.position.set(cx - tx * r * 1.1, r, cz - tz * r * 1.1); scene.add(m);
+      const sd = far.mesh(); sd.scale.setScalar(r); sd.position.set(cx + tx * r * 1.1, r, cz + tz * r * 1.1); sd.castShadow = false; m.castShadow = false; scene.add(sd);
+      pairs.push({ d, m, sd, r });
+    });
+    /* numeric comparison at IDENTICAL positions: the mesh and the SDF sphere take turns at the
+       same spot (same normal, same view-space depth), and the same pixels are read back */
+    const px = new Uint8Array(4), v = new THREE.Vector3();
+    const grab = (which) => {
+      pairs.forEach((p) => { p.keepM = p.m.position.clone(); p.keepS = p.sd.position.clone(); const c = p.keepM.clone().add(p.keepS).multiplyScalar(0.5);
+        p.m.position.copy(c); p.sd.position.copy(c); p.m.visible = which === 'mesh'; p.sd.visible = which === 'sdf'; });
+      scene.updateMatrixWorld(true);
+      renderer.setRenderTarget(rt); renderer.render(scene, camera);
+      const out = pairs.map((p) => {
+        const o = {};
+        [['centre', 0, 0], ['upper', 0.2, 0.55], ['lower', 0, -0.55], ['left', -0.6, 0.1], ['right', 0.6, 0.1]].forEach(([k, ox, oy]) => {
+          v.copy(p.m.position); v.project(camera);
+          const sx = (v.x * 0.5 + 0.5) * size.x, sy = (v.y * 0.5 + 0.5) * size.y;
+          /* screen radius of the sphere */
+          const e = new THREE.Vector3(p.m.position.x, p.m.position.y + p.r, p.m.position.z).project(camera);
+          const rad = (e.y * 0.5 + 0.5) * size.y - sy;
+          renderer.readRenderTargetPixels(rt, Math.round(sx + ox * rad), Math.round(sy + oy * rad), 1, 1, px);
+          o[k] = [px[0], px[1], px[2]];
+        });
+        return o;
+      });
+      pairs.forEach((p) => { p.m.position.copy(p.keepM); p.sd.position.copy(p.keepS); p.m.visible = true; p.sd.visible = true; });
+      scene.updateMatrixWorld(true);
+      return out;
+    };
+    const A = grab('mesh'), B = grab('sdf');
+    let worst = 0;
+    const rows = pairs.map((p, i) => {
+      const out = { distance: p.d };
+      for (const k in A[i]) { const a = A[i][k], b = B[i][k], md = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])); worst = Math.max(worst, md); out[k] = { mesh: a, sdf: b, maxDiff: md }; }
+      return out;
+    });
+    renderer.setRenderTarget(null); renderer.render(scene, camera);
+    done({ mode, note: 'RGB 0-255 at the same pixel, mesh sphere vs SDF sphere placed at the same spot', worstDiff: worst, rows, fog: scene.fog ? [scene.fog.near, scene.fog.far] : null });
+  }
+
+  /* three's own EffectComposer (r128): RenderPass -> UnrealBloomPass -> copy to screen */
+  async function viaComposer() {
+    const { EffectComposer } = await import('/three/examples/jsm/postprocessing/EffectComposer.js');
+    const { RenderPass } = await import('/three/examples/jsm/postprocessing/RenderPass.js');
+    const { UnrealBloomPass } = await import('/three/examples/jsm/postprocessing/UnrealBloomPass.js');
+    const { ShaderPass } = await import('/three/examples/jsm/postprocessing/ShaderPass.js');
+    const { CopyShader } = await import('/three/examples/jsm/shaders/CopyShader.js');
+    const size = renderer.getSize(new THREE.Vector2());
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(size.clone(), 0.35, 0.4, 0.85));
+    composer.addPass(new ShaderPass(CopyShader));
+    composer.render(); composer.render();
+    return { passes: composer.passes.length, rt: [composer.renderTarget1.width, composer.renderTarget1.height] };
+  }
+
+  /* the game's real final-image pipeline (lib/fx/post.js at the merged render commit), tier 2:
+     scene -> half-float 4x MSAA target -> bloom -> grade */
+  async function viaGameGfx() {
+    const { createGfx } = await import('/repo/lib/fx/post.js');
+    const size = renderer.getSize(new THREE.Vector2());
+    const gfx = createGfx({ THREE, renderer, scene, camera, quality: 2 });
+    if (gfx.setQuality) gfx.setQuality(P.tier == null ? 2 : P.tier);
+    gfx.resize(size.x, size.y);
+    gfx.render(); gfx.render(); gfx.render();
+    return gfx.info || { quality: gfx.quality };
+  }
+
+  /* can a full-screen pass read the scene's depth when the scene target is multisampled (r128)? */
+  function msaaDepthTexture() {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const out = {};
+    for (const ms of [false, true]) {
+      const rt = ms ? new THREE.WebGLMultisampleRenderTarget(size.x, size.y) : new THREE.WebGLRenderTarget(size.x, size.y);
+      rt.depthTexture = new THREE.DepthTexture(size.x, size.y);
+      rt.depthTexture.type = THREE.UnsignedIntType;
+      const gl = renderer.getContext();
+      while (gl.getError()) { /* drain */ }
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
+      const err = gl.getError();
+      /* show the depth texture: reconstruct view distance from three's log depth */
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        uniforms: { tDepth: { value: rt.depthTexture }, uFC: { value: 2.0 / (Math.log(camera.far + 1.0) / Math.LN2) } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'varying vec2 vUv; uniform sampler2D tDepth; uniform float uFC; void main(){ float d = texture2D(tDepth, vUv).x; float w = exp2(d * 2.0 / uFC) - 1.0; gl_FragColor = vec4(vec3(1.0 - exp(-w / 40.0)), 1.0); }',
+        depthTest: false, depthWrite: false,
+      }));
+      const s2 = new THREE.Scene(); s2.add(quad);
+      const probe = new THREE.WebGLRenderTarget(size.x, size.y);
+      renderer.setRenderTarget(probe); renderer.render(s2, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1));
+      const px = new Uint8Array(4 * 5);
+      /* sample: sky (top), far ground, near ground */
+      const samples = {};
+      [['sky', 0.5, 0.95], ['mid', 0.5, 0.45], ['near', 0.5, 0.05]].forEach(([k, u, v]) => {
+        const b = new Uint8Array(4); renderer.readRenderTargetPixels(probe, Math.floor(u * size.x), Math.floor(v * size.y), 1, 1, b); samples[k] = b[0];
+      });
+      renderer.setRenderTarget(null);
+      if (ms === !!P.show) renderer.render(s2, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1));
+      out[ms ? 'multisample' : 'plain'] = { glError: err, depthSamples: samples, usable: samples.sky !== samples.near };
+    }
+    return out;
+  }
+
+  /* Does the depth an impostor writes agree with the depth three writes for a mesh?
+     An SDF slab with its top face at y = 1 and a mesh plane at y = 1 + delta (must hide the
+     slab) or 1 - delta (must be hidden by it), seen at a grazing angle out to 300 m.
+     Control: the same test with a second mesh in place of the slab. */
+  async function depthCheck(renderer, W) {
+    const { scene, camera } = W;
+    scene.fog = null; scene.background = new THREE.Color(0x000000);
+    scene.remove(W.sun); scene.remove(W.hemi);
+    const size = new THREE.Vector2(1280, 800);
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { stencilBuffer: true });   /* 24-bit depth, as the canvas has */
+    const slab = sdfImpostor({ map: MAP_SLAB, half: [40, 0.5, 150], steps: P.steps || 96, eps: P.eps || 0.0005,
+      defines: { SDF_COLOR: 'vec3(0.0,0.0,1.0)', SLAB_X: '40.0', SLAB_Z: '150.0' } });
+    /* unlit: replace the fragment's output so pixels can be classified exactly */
+    const unlit = (m) => { m.fragmentShader = m.fragmentShader.replace('gl_FragColor = vec4(col, 1.0);', 'gl_FragColor = vec4(0.0, 0.0, 1.0, 1.0);'); m.lights = false; m.fog = false; m.needsUpdate = true; };
+    unlit(slab.material);
+    const sdfSlab = slab.mesh(); sdfSlab.position.set(0, 0.5, -152); sdfSlab.castShadow = false;
+    /* negative control: the same slab writing a depth that is 0.1 % too far, and one writing
+       plain (non-logarithmic) window depth -- the test must catch both */
+    const mkBad = (from, to) => { const s2 = sdfImpostor({ map: MAP_SLAB, half: [40, 0.5, 150], steps: P.steps || 96, eps: P.eps || 0.0005, defines: { SDF_COLOR: 'vec3(0.0,0.0,1.0)', SLAB_X: '40.0', SLAB_Z: '150.0' } });
+      unlit(s2.material); s2.material.fragmentShader = s2.material.fragmentShader.replace(from, to); if (s2.material.fragmentShader.indexOf(to) < 0) throw new Error('control patch failed');
+      const m = s2.mesh(); m.position.copy(sdfSlab.position); m.castShadow = false; return m; };
+    const badSlab = mkBad('log2(1.0 + clip.w) * logDepthBufFC * 0.5', 'log2(1.0 + clip.w * 1.001) * logDepthBufFC * 0.5');
+    const linSlab = mkBad('isOrthographic ? ndcDepth : log2(1.0 + clip.w) * logDepthBufFC * 0.5', 'ndcDepth');
+    const meshSlab = new THREE.Mesh(new THREE.BoxGeometry(80, 1, 300), new THREE.MeshBasicMaterial({ color: 0x0000ff, fog: false })); meshSlab.position.copy(sdfSlab.position);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(60, 296), new THREE.MeshBasicMaterial({ color: 0xff0000, fog: false, side: THREE.DoubleSide }));
+    plane.rotation.x = -Math.PI / 2;
+    scene.add(plane);
+    const H = 8.0, PITCH = -0.14;                   /* eye height above the slab top */
+    W.setCam(0, 1 + H, 0, 0, PITCH);
+    const px = new Uint8Array(size.x * size.y * 4);
+    const bands = [[12, 20], [20, 50], [50, 150], [150, 280]];
+    const rowDist = new Float32Array(size.y);
+    /* distance along the ground at which the centre ray of each pixel row meets y = 1 */
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(GAME.fov / 2));
+    for (let y = 0; y < size.y; y++) {
+      const ndcY = (y + 0.5) / size.y * 2 - 1;                       /* readPixels row 0 = bottom */
+      const ang = PITCH + Math.atan(ndcY * tanHalf);
+      rowDist[y] = ang < -1e-4 ? H / Math.tan(-ang) : Infinity;
+    }
+    function run(subject, y, expect) {
+      plane.position.set(0, y, -150);
+      scene.add(subject);
+      renderer.setRenderTarget(rt); renderer.render(scene, camera);
+      renderer.readRenderTargetPixels(rt, 0, 0, size.x, size.y, px);
+      renderer.setRenderTarget(null);
+      scene.remove(subject);
+      const res = bands.map(() => ({ total: 0, wrong: 0 }));
+      for (let yy = 0; yy < size.y; yy++) {
+        const d = rowDist[yy]; let bi = -1;
+        for (let k = 0; k < bands.length; k++) if (d >= bands[k][0] && d < bands[k][1]) bi = k;
+        if (bi < 0) continue;
+        /* central columns only: both surfaces cover them */
+        for (let x = Math.floor(size.x * 0.46); x < Math.floor(size.x * 0.54); x++) {
+          const i = (yy * size.x + x) * 4, red = px[i] > 128, blue = px[i + 2] > 128;
+          if (!red && !blue) continue;
+          res[bi].total++;
+          if ((expect === 'red') !== red) { res[bi].wrong++; if (window.__dbg && window.__dbg.length < 12) window.__dbg.push([x, yy, +d.toFixed(1)]); }
+        }
+      }
+      return res.map((r) => r.total ? +(100 * r.wrong / r.total).toFixed(2) : null);
+    }
+    const rows = [];
+    window.__dbg = []; const dbgRun = run(meshSlab, 1.1, 'red'); const dbg = window.__dbg; window.__dbg = null;
+    for (const delta of [0.1, 0.02, 0.005, 0.002, 0.001, 0.0005, 0.0002, 0.00005]) {
+      rows.push({
+        delta,
+        bad_planeAbove: run(badSlab, 1 + delta, 'red'), bad_planeBelow: run(badSlab, 1 - delta, 'blue'),
+        lin_planeAbove: run(linSlab, 1 + delta, 'red'), lin_planeBelow: run(linSlab, 1 - delta, 'blue'),
+        sdf_planeAbove: run(sdfSlab, 1 + delta, 'red'), sdf_planeBelow: run(sdfSlab, 1 - delta, 'blue'),
+        mesh_planeAbove: run(meshSlab, 1 + delta, 'red'), mesh_planeBelow: run(meshSlab, 1 - delta, 'blue'),
+      });
+    }
+    /* leave a picture on screen: plane 2 cm below the slab, left half SDF, right half mesh control */
+    plane.position.set(0, 1 - 0.02, -150); scene.add(sdfSlab);
+    renderer.render(scene, camera);
+    done({ mode, bandsMetres: bands, unit: '% of pixels showing the wrong surface', logDepthBufFC: 2.0 / (Math.log(camera.far + 1.0) / Math.LN2), rows, dbg, dbgRun, gl: glInfo(renderer) });
+  }
+} catch (e) { fail(e); }
+</script>

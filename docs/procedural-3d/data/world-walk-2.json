@@ -1,0 +1,77 @@
+{
+  "page": "world.html?mode=walk",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    42,
+    43
+  ],
+  "gpuUtilAtEnd": 48,
+  "when": "2026-12-25T17:07:27.087Z",
+  "result": {
+    "mode": "walk",
+    "metres": 244,
+    "frames": 540,
+    "frameIntervalMs": {
+      "n": 539,
+      "min": 16.66,
+      "med": 16.665,
+      "max": 66.664,
+      "mean": 16.7588
+    },
+    "p95Interval": 16.670000000000073,
+    "jsMs": {
+      "n": 540,
+      "min": 0.195,
+      "med": 0.315,
+      "max": 36.17,
+      "mean": 0.4294
+    },
+    "worstJsFrames": [
+      [
+        0,
+        36.17
+      ],
+      [
+        1,
+        1.21
+      ],
+      [
+        3,
+        0.94
+      ],
+      [
+        419,
+        0.91
+      ]
+    ],
+    "jsAfterFrame5": {
+      "n": 535,
+      "min": 0.195,
+      "med": 0.315,
+      "max": 0.905,
+      "mean": 0.3593
+    },
+    "intervalAfterFrame5": {
+      "n": 534,
+      "min": 16.66,
+      "med": 16.665,
+      "max": 16.67,
+      "mean": 16.666
+    },
+    "chunksBuilt": 124,
+    "chunkMs": {
+      "n": 124,
+      "min": 0.015,
+      "med": 0.04,
+      "max": 0.355,
+      "mean": 0.0571
+    },
+    "maxQueue": 0,
+    "landKB": 5576
+  },
+  "errors": []
+}

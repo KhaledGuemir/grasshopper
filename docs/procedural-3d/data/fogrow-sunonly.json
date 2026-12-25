@@ -1,0 +1,357 @@
+{
+  "page": "mixed.html?mode=fogrow&nohemi=1&nofog=1",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "result": {
+    "mode": "fogrow",
+    "note": "RGB 0-255 at the same pixel, mesh sphere vs SDF sphere placed at the same spot",
+    "worstDiff": 1,
+    "rows": [
+      {
+        "distance": 30,
+        "centre": {
+          "mesh": [
+            148,
+            52,
+            34
+          ],
+          "sdf": [
+            148,
+            52,
+            34
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            245,
+            85,
+            56
+          ],
+          "sdf": [
+            246,
+            86,
+            56
+          ],
+          "maxDiff": 1
+        },
+        "lower": {
+          "mesh": [
+            18,
+            6,
+            4
+          ],
+          "sdf": [
+            18,
+            6,
+            4
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            113,
+            39,
+            26
+          ],
+          "sdf": [
+            113,
+            39,
+            26
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            178,
+            62,
+            41
+          ],
+          "sdf": [
+            179,
+            62,
+            41
+          ],
+          "maxDiff": 1
+        }
+      },
+      {
+        "distance": 80,
+        "centre": {
+          "mesh": [
+            119,
+            42,
+            27
+          ],
+          "sdf": [
+            119,
+            42,
+            27
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            233,
+            81,
+            53
+          ],
+          "sdf": [
+            233,
+            81,
+            53
+          ],
+          "maxDiff": 0
+        },
+        "lower": {
+          "mesh": [
+            0,
+            0,
+            0
+          ],
+          "sdf": [
+            0,
+            0,
+            0
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            65,
+            23,
+            15
+          ],
+          "sdf": [
+            65,
+            23,
+            15
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            176,
+            61,
+            40
+          ],
+          "sdf": [
+            176,
+            61,
+            40
+          ],
+          "maxDiff": 0
+        }
+      },
+      {
+        "distance": 150,
+        "centre": {
+          "mesh": [
+            87,
+            30,
+            20
+          ],
+          "sdf": [
+            87,
+            31,
+            20
+          ],
+          "maxDiff": 1
+        },
+        "upper": {
+          "mesh": [
+            209,
+            73,
+            48
+          ],
+          "sdf": [
+            209,
+            73,
+            48
+          ],
+          "maxDiff": 0
+        },
+        "lower": {
+          "mesh": [
+            0,
+            0,
+            0
+          ],
+          "sdf": [
+            0,
+            0,
+            0
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            17,
+            6,
+            4
+          ],
+          "sdf": [
+            17,
+            6,
+            4
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            167,
+            58,
+            38
+          ],
+          "sdf": [
+            167,
+            58,
+            38
+          ],
+          "maxDiff": 0
+        }
+      },
+      {
+        "distance": 240,
+        "centre": {
+          "mesh": [
+            47,
+            17,
+            11
+          ],
+          "sdf": [
+            48,
+            17,
+            11
+          ],
+          "maxDiff": 1
+        },
+        "upper": {
+          "mesh": [
+            179,
+            63,
+            41
+          ],
+          "sdf": [
+            179,
+            63,
+            42
+          ],
+          "maxDiff": 1
+        },
+        "lower": {
+          "mesh": [
+            0,
+            0,
+            0
+          ],
+          "sdf": [
+            0,
+            0,
+            0
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            0,
+            0,
+            0
+          ],
+          "sdf": [
+            0,
+            0,
+            0
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            138,
+            48,
+            32
+          ],
+          "sdf": [
+            138,
+            48,
+            32
+          ],
+          "maxDiff": 0
+        }
+      },
+      {
+        "distance": 340,
+        "centre": {
+          "mesh": [
+            6,
+            2,
+            1
+          ],
+          "sdf": [
+            6,
+            2,
+            1
+          ],
+          "maxDiff": 0
+        },
+        "upper": {
+          "mesh": [
+            147,
+            52,
+            34
+          ],
+          "sdf": [
+            147,
+            52,
+            34
+          ],
+          "maxDiff": 0
+        },
+        "lower": {
+          "mesh": [
+            0,
+            0,
+            0
+          ],
+          "sdf": [
+            0,
+            0,
+            0
+          ],
+          "maxDiff": 0
+        },
+        "left": {
+          "mesh": [
+            0,
+            0,
+            0
+          ],
+          "sdf": [
+            0,
+            0,
+            0
+          ],
+          "maxDiff": 0
+        },
+        "right": {
+          "mesh": [
+            98,
+            35,
+            23
+          ],
+          "sdf": [
+            98,
+            35,
+            23
+          ],
+          "maxDiff": 0
+        }
+      }
+    ],
+    "fog": null
+  },
+  "errors": []
+}

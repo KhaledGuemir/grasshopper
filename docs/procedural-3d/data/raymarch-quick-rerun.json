@@ -1,0 +1,398 @@
+{
+  "page": "raymarch.html?mode=bench&quick=1",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    0,
+    0
+  ],
+  "gpuUtilAtEnd": 95,
+  "when": "2026-12-25T17:08:08.942Z",
+  "result": {
+    "mode": "bench",
+    "scenes": {
+      "1": "sphere on a plane (2 primitives)",
+      "2": "14 primitives, smooth-blended",
+      "3": "endless forest by domain repetition (4 primitives per step)",
+      "4": "fractal terrain, 5 octaves of value noise per step",
+      "5": "fractal terrain + 3-octave rock detail + forest (demoscene-style full scene)",
+      "6": "six blended metaballs in a mesh world (composited against the scene depth)"
+    },
+    "camera": [
+      7,
+      5.7,
+      7
+    ],
+    "sweeps": 3,
+    "rounds": 5,
+    "rows": [
+      {
+        "w": 640,
+        "h": 400,
+        "mpix": 0.256,
+        "ms": {
+          "n": 15,
+          "min": 0.0041,
+          "med": 0.0045,
+          "max": 0.0125,
+          "mean": 0.0057
+        },
+        "passesPerRound": 200,
+        "nsPerPixelMin": 0.02,
+        "config": "flat"
+      },
+      {
+        "w": 1280,
+        "h": 800,
+        "mpix": 1.024,
+        "ms": {
+          "n": 15,
+          "min": 0.009,
+          "med": 0.0094,
+          "max": 0.0143,
+          "mean": 0.0101
+        },
+        "passesPerRound": 200,
+        "nsPerPixelMin": 0.01,
+        "config": "flat"
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "mpix": 2.074,
+        "ms": {
+          "n": 15,
+          "min": 0.0161,
+          "med": 0.0166,
+          "max": 0.0223,
+          "mean": 0.0177
+        },
+        "passesPerRound": 200,
+        "nsPerPixelMin": 0.01,
+        "config": "flat"
+      },
+      {
+        "w": 2560,
+        "h": 1600,
+        "mpix": 4.096,
+        "ms": {
+          "n": 15,
+          "min": 0.0292,
+          "med": 0.0327,
+          "max": 0.0363,
+          "mean": 0.0326
+        },
+        "passesPerRound": 200,
+        "nsPerPixelMin": 0.01,
+        "config": "flat"
+      },
+      {
+        "w": 3840,
+        "h": 2160,
+        "mpix": 8.294,
+        "ms": {
+          "n": 15,
+          "min": 0.058,
+          "med": 0.0652,
+          "max": 0.0759,
+          "mean": 0.0655
+        },
+        "passesPerRound": 171,
+        "nsPerPixelMin": 0.01,
+        "config": "flat"
+      },
+      {
+        "w": 640,
+        "h": 400,
+        "mpix": 0.256,
+        "ms": {
+          "n": 15,
+          "min": 0.0494,
+          "med": 0.0546,
+          "max": 0.0655,
+          "mean": 0.0568
+        },
+        "passesPerRound": 200,
+        "nsPerPixelMin": 0.19,
+        "scene": 1,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 1280,
+        "h": 800,
+        "mpix": 1.024,
+        "ms": {
+          "n": 15,
+          "min": 0.1724,
+          "med": 0.2005,
+          "max": 0.2473,
+          "mean": 0.2007
+        },
+        "passesPerRound": 122,
+        "nsPerPixelMin": 0.17,
+        "scene": 1,
+        "steps": 64,
+        "shadow": false,
+        "ao": false,
+        "timerQueryMs": 0.1554
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "mpix": 2.074,
+        "ms": {
+          "n": 15,
+          "min": 0.3402,
+          "med": 0.3637,
+          "max": 0.3911,
+          "mean": 0.3669
+        },
+        "passesPerRound": 76,
+        "nsPerPixelMin": 0.16,
+        "scene": 1,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 2560,
+        "h": 1600,
+        "mpix": 4.096,
+        "ms": {
+          "n": 15,
+          "min": 0.6245,
+          "med": 0.6946,
+          "max": 0.7946,
+          "mean": 0.6983
+        },
+        "passesPerRound": 68,
+        "nsPerPixelMin": 0.15,
+        "scene": 1,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 3840,
+        "h": 2160,
+        "mpix": 8.294,
+        "ms": {
+          "n": 15,
+          "min": 1.2444,
+          "med": 1.3687,
+          "max": 1.4804,
+          "mean": 1.3554
+        },
+        "passesPerRound": 41,
+        "nsPerPixelMin": 0.15,
+        "scene": 1,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 640,
+        "h": 400,
+        "mpix": 0.256,
+        "ms": {
+          "n": 15,
+          "min": 0.5988,
+          "med": 0.6633,
+          "max": 0.8147,
+          "mean": 0.6898
+        },
+        "passesPerRound": 73,
+        "nsPerPixelMin": 2.34,
+        "scene": 2,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 1280,
+        "h": 800,
+        "mpix": 1.024,
+        "ms": {
+          "n": 15,
+          "min": 1.8224,
+          "med": 2.375,
+          "max": 2.6428,
+          "mean": 2.3796
+        },
+        "passesPerRound": 25,
+        "nsPerPixelMin": 1.78,
+        "scene": 2,
+        "steps": 64,
+        "shadow": false,
+        "ao": false,
+        "timerQueryMs": 2.2861
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "mpix": 2.074,
+        "ms": {
+          "n": 15,
+          "min": 3.4254,
+          "med": 4.2079,
+          "max": 4.4083,
+          "mean": 4.1481
+        },
+        "passesPerRound": 12,
+        "nsPerPixelMin": 1.65,
+        "scene": 2,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 2560,
+        "h": 1600,
+        "mpix": 4.096,
+        "ms": {
+          "n": 15,
+          "min": 7.1678,
+          "med": 7.8728,
+          "max": 8.4061,
+          "mean": 7.8893
+        },
+        "passesPerRound": 9,
+        "nsPerPixelMin": 1.75,
+        "scene": 2,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 3840,
+        "h": 2160,
+        "mpix": 8.294,
+        "ms": {
+          "n": 15,
+          "min": 14.53,
+          "med": 14.9838,
+          "max": 15.9537,
+          "mean": 15.1163
+        },
+        "passesPerRound": 4,
+        "nsPerPixelMin": 1.75,
+        "scene": 2,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 640,
+        "h": 400,
+        "mpix": 0.256,
+        "ms": {
+          "n": 15,
+          "min": 0.1638,
+          "med": 0.1985,
+          "max": 0.2208,
+          "mean": 0.1957
+        },
+        "passesPerRound": 122,
+        "nsPerPixelMin": 0.64,
+        "scene": 3,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 1280,
+        "h": 800,
+        "mpix": 1.024,
+        "ms": {
+          "n": 15,
+          "min": 0.6224,
+          "med": 0.6571,
+          "max": 0.7729,
+          "mean": 0.6654
+        },
+        "passesPerRound": 52,
+        "nsPerPixelMin": 0.61,
+        "scene": 3,
+        "steps": 64,
+        "shadow": false,
+        "ao": false,
+        "timerQueryMs": 0.4882
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "mpix": 2.074,
+        "ms": {
+          "n": 15,
+          "min": 1.1329,
+          "med": 1.2039,
+          "max": 1.3241,
+          "mean": 1.2054
+        },
+        "passesPerRound": 47,
+        "nsPerPixelMin": 0.55,
+        "scene": 3,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 2560,
+        "h": 1600,
+        "mpix": 4.096,
+        "ms": {
+          "n": 15,
+          "min": 1.9984,
+          "med": 2.1119,
+          "max": 2.421,
+          "mean": 2.1322
+        },
+        "passesPerRound": 29,
+        "nsPerPixelMin": 0.49,
+        "scene": 3,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      },
+      {
+        "w": 3840,
+        "h": 2160,
+        "mpix": 8.294,
+        "ms": {
+          "n": 15,
+          "min": 3.7158,
+          "med": 3.9873,
+          "max": 4.4296,
+          "mean": 3.9998
+        },
+        "passesPerRound": 13,
+        "nsPerPixelMin": 0.45,
+        "scene": 3,
+        "steps": 64,
+        "shadow": false,
+        "ao": false
+      }
+    ],
+    "timerQuery": true,
+    "gl": {
+      "webgl2": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "glsl": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 4,
+      "timerQuery": true,
+      "conservativeDepth": true,
+      "clipControl": true,
+      "floatRT": true,
+      "crossOriginIsolated": true,
+      "webgpu": true,
+      "three": "128"
+    }
+  },
+  "errors": []
+}
