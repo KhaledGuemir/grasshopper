@@ -28,7 +28,7 @@ test('the same seed builds the same mountains, another seed others', () => {
   assert.deepEqual([build(1).stats.hash, build(1).stats.caveHash], [lands.get(1).stats.hash, lands.get(1).stats.caveHash]);
   assert.notEqual(lands.get(1).stats.hash, lands.get(2).stats.hash);
   /* pinned: if this changes, players on different builds see different mountains */
-  assert.equal(lands.get(4242).stats.hash, '64fed808');
+  assert.equal(lands.get(4242).stats.hash, 'e98cb632');
   assert.equal(lands.get(4242).stats.caveHash, 'b414daa9');
 });
 
@@ -172,5 +172,18 @@ test('on the mountain above a cave you stay on the mountain; in it you stay in i
     assert.deepEqual({ ...land.resolveGround(x, z, 1.2, false, out) }, { y: FLOOR, cave: true });        /* a peer who only sent a height */
     assert.equal(land.insideAt(0, 0), 0); assert.equal(land.roofAt(0, 0), 0);
     const p = { x: 0, z: 0 }; assert.equal(land.pushCave(p, 0.5), false);
+  }
+});
+
+test('no bottomless shafts: deep inside a massif the surface never drops to the valley floor', () => {
+  for (const seed of [1, 2, 3, 4242, 7, 99]) {
+    const land = lands.get(seed) || build(seed), mounts = plan(seed);
+    const deep = (x, z) => mounts.some((m) => Math.hypot(m.x - x, m.z - z) < m.r * 0.6);
+    let checked = 0;
+    for (const m of land.massifs) for (let i = 0; i < m.position.length; i += 3) {
+      const x = m.x + m.position[i], z = m.z + m.position[i + 2];
+      if (deep(x, z)) { checked++; assert.ok(m.position[i + 1] > 3, `seed ${seed}: shaft at ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+    }
+    assert.ok(checked > 1000);
   }
 });

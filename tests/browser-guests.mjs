@@ -3,7 +3,7 @@
  *   GAME_URL=http://localhost:3114/ node tests/browser-guests.mjs            all scenarios
  *   GAME_URL=http://localhost:3114/ node tests/browser-guests.mjs ride leave   only these
  *
- * Scenarios: chest eat carry ride attack tornado weapon cheat car stall leave
+ * Scenarios: chest eat carry ride attack tornado weapon cheat car stall slope leave
  * Each takes well under a minute after the set-up (about 20 s on a GPU).
  *
  *   GAME_GPU=1 / 0       real GPU / SwiftShader (default: GPU on macOS). The
@@ -852,6 +852,158 @@ const SCENARIOS = {
     await guest.evaluate(() => window.__show());
     const name = await until(host, (i) => window.__GH_NET__.name(i), guestId, 'it comes back');
     check(name === 'Gus', 'under its own name', name);
+  },
+
+  async slope() {
+    /* a trail on a mountain, 20 to 70 m up, and its neighbours a few metres along it */
+    const T = await host.evaluate(() => {
+      const L = window.__GH_DEBUG__.mountains.land, D = L.massifs[0].routes[0];
+      let best = null;
+      for (let i = 8; i < D.length - 8; i++) {
+        const y = L.heightAt(D[i][0], D[i][1]);
+        if (y < 20 || y > 70) continue;
+        let g = 0;
+        for (let k = -4; k < 4; k++) g = Math.max(g, Math.abs(L.heightAt(D[i + k + 1][0], D[i + k + 1][1]) - L.heightAt(D[i + k][0], D[i + k][1])));
+        if (!best || g < best.g) best = { g, i };
+      }
+      const at = (i) => ({ x: D[i][0], z: D[i][1], y: L.heightAt(D[i][0], D[i][1]) });
+      /* the point of the trail nearest to `d` metres from the middle one, on one side */
+      const o = at(best.i), step = (d, s) => { let i = best.i; while (i > 0 && i < D.length - 1 && Math.hypot(at(i).x - o.x, at(i).z - o.z) < d) i += s; return at(i); };
+      return { o, near: step(2.2, 1), next: step(5, 1), back: step(7, -1) };
+    });
+    log('  on the trail at', JSON.stringify(T));
+    const ground = (page, x, z) => page.evaluate(([a, b]) => window.__GH_DEBUG__.mountains.land.heightAt(a, b), [x, z]);
+    /* a thing lies on the ground, in the same place, on both screens */
+    const lies = async (kind, id, what) => {
+      await sleep(900 + LAG * 2);
+      for (const [n, page] of [['host', host], ['guest', guest]]) {
+        const e = await info(page, kind, id);
+        check(e && e.inScene && !e.held && Math.abs(e.y - await ground(page, e.x, e.z)) < 0.45 && e.y > 10, `${what} on the slope (${n})`, e && { y: e.y, ground: await ground(page, e.x, e.z) });
+      }
+      const [a, b] = [await info(host, kind, id), await info(guest, kind, id)];
+      check(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.6, 'in one place');
+    };
+    const agree = async (what) => {
+      /* somebody still sliding is in two places in two tabs */
+      let d = 9, up = 9;
+      for (let i = 0; i < 60 && (d > 0.5 || up > 0.5); i++) {
+        await sleep(200);
+        const [g, h] = await Promise.all([guest.evaluate(() => window.__GH_NET__.player), host.evaluate(() => window.__GH_NET__.remotes[0])]);
+        d = Math.hypot(g.x - h.x, g.z - h.z); up = Math.abs(g.y - h.y);
+      }
+      check(d <= 0.5 && up <= 0.5, `${what}: both have the guest in one place`, { d, up });
+    };
+    const settle = async (o = {}) => {
+      STAGE.x = T.o.x; STAGE.z = T.o.z;
+      await stage({ hostX: 45, ...o });
+      if (o.hostNear) await move(host, T.back.x, T.back.z);
+      await agree('standing on the trail');
+    };
+    const put = (id, p) => host.evaluate(([i, x, z]) => window.__GH_NET__.put(i, x, z), [id, p.x, p.z]);
+    try {
+      /* carry, put down */
+      await settle({ frozen: true, hostNear: true });
+      const sheep = await spawn('sheep', T.near.x, T.near.z);
+      await lies('sheep', sheep, 'a sheep stands');
+      await act(guest, 'lift', sheep);
+      await until(guest, (i) => window.__GH_NET__.me.holding === i, sheep, 'the guest lifts it');
+      const arms = await until(host, (i) => {
+        const N = window.__GH_NET__, e = N.find('sheep').find((o) => o.id === i), a = N.actors[0];
+        return e.holder && { d: Math.hypot(e.x - a.avatar.x, e.z - a.avatar.z), up: e.y - a.avatar.y };
+      }, sheep, 'the host sees it lifted');
+      check(arms.d < 2 && arms.up > 0.5 && arms.up < 3, 'over the head of its carrier', arms);
+      if (SHOTS) {
+        await lookAt(host, T.o.x, T.o.z, Math.atan2(T.o.y - T.back.y, 7));
+        await sleep(600);
+        await shot(host, 'slope-carry-seen-by-host');
+        await guest.bringToFront();
+      }
+      await press(guest, 'release');
+      await until(host, (i) => !window.__GH_NET__.find('sheep').find((o) => o.id === i).held, sheep, 'and puts it down');
+      await lies('sheep', sheep, 'it stands');
+      /* meat: dropped by a kill, carried, eaten */
+      await host.evaluate((i) => window.__GH_NET__.set(i, { hp: 1 }), sheep);
+      await cmd('punch', { target: sheep, w: -1 });
+      const meat = await until(host, () => window.__GH_NET__.find('meat', 80)[0], null, 'the guest fells the sheep');
+      await until(guest, (i) => window.__GH_NET__.has(i), meat.id, 'and sees its meat');
+      await lies('meat', meat.id, 'the meat lies');
+      await guest.evaluate(() => window.__GH_NET__.hunger(4));
+      await act(guest, 'eat', meat.id);
+      await until(guest, () => window.__GH_NET__.me.hunger > 6, null, 'the guest eats it');
+      check(!(await has(host, meat.id)), 'it is gone');
+
+      /* mount, ride along the trail, dismount */
+      await settle();
+      const horse = await spawn('horse', T.near.x, T.near.z);
+      await act(guest, 'mount', horse);
+      await until(guest, (i) => window.__GH_NET__.me.ride === i, horse, 'the guest mounts on the trail');
+      await guest.evaluate(([p, q, i]) => {
+        const N = window.__GH_NET__;
+        N.setYaw(i, Math.atan2(q.x - p.x, q.z - p.z));
+      }, [T.near, T.next, horse]);
+      const from = await actor();
+      await guest.keyboard.down('w');
+      let worst = 0; let sunk = 0;
+      for (let k = 0; k < 6; k++) {
+        await sleep(100);
+        const v = await host.evaluate((i) => {
+          const N = window.__GH_NET__, e = N.find('horse').find((o) => o.id === i), a = N.actors[0], L = window.__GH_DEBUG__.mountains.land;
+          return { gap: Math.hypot(e.x - a.avatar.x, e.z - a.avatar.z), off: Math.abs(e.y - L.heightAt(e.x, e.z)) };
+        }, horse);
+        worst = Math.max(worst, v.gap); sunk = Math.max(sunk, v.off);
+      }
+      await guest.keyboard.up('w');
+      check(dist(from, await actor()) > 2, 'and rides along it', dist(from, await actor()));
+      check(worst < 0.05 && sunk < 0.9, 'rider and horse together, on the ground, at the host', { worst, sunk });
+      await press(guest, 'dismount');
+      await until(host, (i) => !window.__GH_NET__.find('horse').find((o) => o.id === i).ridden, horse, 'gets off');
+      await host.evaluate(() => window.__GH_DEBUG__.freezeAI(true));
+      await lies('horse', horse, 'the horse stays');
+      await agree('after dismounting');
+
+      /* an attack */
+      await settle({ god: false });
+      await host.evaluate((i) => window.__GH_NET__.heal(i), guestId);
+      await until(guest, () => window.__GH_NET__.me.hp === 10, null, 'the guest is well');
+      const armor = (await me(guest)).armor || 0;
+      const tiger = await host.evaluate(() => {
+        const N = window.__GH_NET__, before = new Set(N.entityIds);
+        window.__GH_DEBUG__.spawn('tiger', 1);
+        return N.find('tiger').find((q) => !before.has(q.id)).id;
+      });
+      await put(tiger, T.next);
+      const hp = await until(guest, () => { const m = window.__GH_NET__.me; return m.hp < 10 && m.hp; }, null, 'a tiger gets the guest on the slope', 14000);
+      check(Math.abs(hp - (10 - 5 * (1 - armor))) < 0.11, 'for 5', hp);
+      await host.evaluate(() => window.__GH_DEBUG__.remove('*'));
+      const bear = await host.evaluate(() => {
+        const N = window.__GH_NET__, before = new Set(N.entityIds);
+        window.__GH_DEBUG__.setDay(0.75);
+        window.__GH_DEBUG__.spawn('bear', 1);
+        return N.find('bear').find((q) => !before.has(q.id)).id;
+      });
+      await put(bear, T.next);
+      await until(guest, () => /Mauled by a bear/.test(window.__GH_NET__.me.toast), null, 'a bear throws the guest', 14000);
+      await host.evaluate(() => window.__GH_DEBUG__.freezeAI(true));
+      await sleep(2500);
+      await agree('where the guest came down');
+
+      /* a tornado at the mountain */
+      await settle({ frozen: true, hostX: 70 });
+      await host.evaluate((i) => window.__GH_NET__.heal(i), guestId);
+      const id = await host.evaluate(([x, z]) => window.__GH_NET__.tornadoAt(x, z), [T.next.x, T.next.z]);
+      const up = await until(host, () => { const q = window.__GH_NET__.actors[0]; return q.tornado && q.twist > 9 && q; }, null, 'a tornado on the mountain takes the guest', 9000);
+      const [a, b] = await Promise.all([host, guest].map((p) => p.evaluate((i) => window.__GH_NET__.tornadoes.find((t) => t.id === i), id)));
+      check(a && b && dist(a, b) < 2.5 && Math.abs(a.y - b.y) < 2.5, 'it stands in one place, on the slope, on both screens', { a, b });
+      check(up.avatar.y > (await ground(host, up.x, up.z)) + 3, 'the host sees the guest off the ground', { y: up.avatar.y, ground: await ground(host, up.x, up.z) });
+      await host.evaluate(() => window.__GH_NET__.stopTornado());
+      await until(guest, () => !window.__GH_NET__.me.tornado, null, 'it lets go', 4000);
+      await sleep(4000);
+      check(((await me(guest)).state === 'dead') === (await actor()).dead, 'both agree on how that ended');
+      if ((await me(guest)).state === 'play') await agree('after the landing');
+    } finally {
+      STAGE.x = 0; STAGE.z = 14;
+      await guest.keyboard.up('w').catch(() => {});
+    }
   },
 
   async leave() {
