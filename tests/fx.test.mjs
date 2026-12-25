@@ -70,6 +70,15 @@ test('the sky function never feeds pow() a negative base', () => {
   /* dead opposite the sun the azimuth term rounds to a hair below zero;
      unclamped that was NaN pixels in a vertical line across the sky */
   assert.match(SKY_GLSL, /pow\( clamp\( dot\(/);
+  assert.doesNotMatch(sky.dome.material.fragmentShader, /pow\(\s*dot\(/, 'nor does the dome');
+});
+
+test('only the desktop tier pays for cloud shadows', () => {
+  for (const [level, on] of [[0, false], [1, false], [2, true]]) {
+    sky.setQuality(level);
+    sky.update(sunAt(0.25), 0, 0, 10);
+    assert.equal(sky.uniforms.wcFog.value[26] > 0.004, on, 'tier ' + level);
+  }
 });
 
 test('sky colours follow the hour', () => {
@@ -154,6 +163,42 @@ test('water patches land on the r128 standard shader for every kind', () => {
   const low = physical();
   a.onBeforeCompile(low);
   assert.match(low.fragmentShader, /#define WATER_LOW/);
+});
+
+test('the sea skips what lies under the islands, but not their open rims', () => {
+  const water = createWater({ THREE });
+  const frag = (kind) => { const s = physical(); water.material(kind).onBeforeCompile(s); return s.fragmentShader; };
+  const sea = frag('sea');
+  const cut = Number(/#define SEA_CUT (\S+)/.exec(sea)[1]);
+  /* a biome island's ground ends at 812 cos(pi/40) m, its shoreline is at 812 * 1.0225 */
+  assert.ok(cut > 812 * 1.0225 - 812 * Math.cos(Math.PI / 40) + 10, 'the gap at the rim still shows water');
+  assert.ok(sea.indexOf('discard;') > 0 && sea.indexOf('discard;') < sea.indexOf('vec3 wN = wFacet('), 'before the expensive part');
+  for (const kind of ['lake', 'river']) assert.doesNotMatch(frag(kind), /SEA_CUT \d/, kind + ' has nothing to cut');
+  for (const kind of ['sea', 'lake', 'river']) assert.match(frag(kind), /wNV = clamp\(dot\(wN, wV\), 0\.0, 1\.0\)/, 'fresnel stays off negative pow() bases');
+});
+
+test('river caps continue the ribbon without covering it', () => {
+  const water = createWater({ THREE });
+  const pts = [[330, 180], [480, 120], [620, 60], [806, 10]], W = 12.2, y = 0.035;
+  const rib = water.riverGeometry(pts, W, y), rp = rib.attributes.position, ru = rib.attributes.uv, len = water.riverLength(pts);
+  assert.ok(Math.abs(len - ru.getY(7)) < 1e-3);
+  assert.equal(water.material('river', { length: len }).userData.water.uniforms.uWLen.value, len);
+  for (const end of [false, true]) {
+    const g = water.capGeometry(pts, W, y, end), p = g.attributes.position, u = g.attributes.uv, n = p.count - 1;
+    const base = end ? 6 : 0, c = pts[end ? 3 : 0], a = pts[end ? 2 : 0], b = pts[end ? 3 : 1];
+    for (const [i, j] of [[0, base], [n, base + 1]]) {
+      assert.deepEqual([p.getX(i), p.getY(i), p.getZ(i)], [rp.getX(j), rp.getY(j), rp.getZ(j)], 'same corner as the ribbon');
+      assert.ok(Math.abs(u.getX(i) - ru.getX(j)) < 1e-6 && Math.abs(u.getY(i) - ru.getY(j)) < 1e-3, 'same uv there');
+    }
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    for (let i = 0; i <= n; i++) {
+      const beyond = ((p.getX(i) - c[0]) * dx + (p.getZ(i) - c[1]) * dz) / l * (end ? 1 : -1);
+      assert.ok(beyond > -1e-3, 'never reaches back over the ribbon');
+      assert.ok(Math.abs((end ? u.getY(i) - len : -u.getY(i)) - beyond) < 1e-3, 'uv counts metres past the end');
+      assert.ok(Math.abs(Math.hypot((u.getX(i) - 0.5) * W, beyond) - W / 2) < 1e-3, 'the arc is the waterline');
+      assert.ok(g.attributes.normal.getY(i) > 0.99, 'faces up');
+    }
+  }
 });
 
 test('water geometry carries what the shader reads', () => {
