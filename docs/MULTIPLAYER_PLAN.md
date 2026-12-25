@@ -24,7 +24,10 @@ long-lived game server
 - [x] STUN-only default; no paid TURN service configured.
 - [x] Two-tab headless Chrome WebRTC smoke test: invite/QR, checksum, channels, movement, rejoin.
 - [x] Client reload rejoin/reconnect while the host room is alive.
-- [ ] Shared chest looting, carry, ride, HP/hunger ownership, host migration.
+- [x] Guests as full players: chest loot, eating, fishing, carrying, riding, animal attacks,
+      tornadoes, weapon damage and hearts, all decided by the host (`lib/net/actions.js`, the
+      "guests as full players" section of `lib/game.js`, `npm run test:guests`).
+- [ ] Host migration. Wildlife still only spawns around the host.
 - [x] Zero-config production hardening: in-process store with TTLs, no known dev signing key,
       request-size/rate limits, atomic mailbox drain, presence cleanup, reconnect with backoff.
 - [x] Free HTTP relay fallback (`/api/relay`) used automatically when WebRTC cannot connect,

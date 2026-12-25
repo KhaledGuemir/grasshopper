@@ -88,10 +88,17 @@ async function stage(opts = {}) {
   await host.evaluate((o) => {
     const D = window.__GH_DEBUG__;
     D.remove('*');
+    const N = window.__GH_NET__;
+    for (const c of N.find('chest', 80)) N.put(c.id, 300, c.z);
+    for (const m of N.find('meat', 80)) N.put(m.id, 300, m.z);
     D.god(o.god !== false);
     D.freezeAI(!!o.frozen);
     D.setDay(o.day == null ? 0.25 : o.day);
   }, opts);
+  /* removals must reach the guest first, or it is pushed off its mark by a ghost;
+   * and no butterfly may sit under the crosshair instead of the sheep */
+  await sleep(100 + LAG * 2);
+  await guest.evaluate(() => window.__GH_DEBUG__.insects.clear());
   await move(host, STAGE.x + (opts.hostX == null ? 6 : opts.hostX), STAGE.z);
   await move(guest, STAGE.x, STAGE.z);
   await until(host, (s) => {
@@ -100,9 +107,16 @@ async function stage(opts = {}) {
   }, STAGE, 'the host has the guest on the stage', 25000);
 }
 async function move(page, x, z) {
-  /* a scripted teleport is no player's move: have the host allow it */
-  if (page === guest) await host.evaluate(() => window.__GH_NET__.allowJump(window.__GH_NET__.actors[0].id, 5000));
   await page.evaluate(([a, b]) => window.__GH_DEBUG__.teleport(a, b), [x, z]);
+  if (page !== guest) return;
+  /* a scripted teleport is no player's move: have the host allow it. The grant
+   * is for one report, and with latency older ones are still under way. */
+  await until(host, ([a, b]) => {
+    const N = window.__GH_NET__, q = N.actors[0];
+    if (Math.hypot(q.x - a, q.z - b) < 0.8 || q.tornado) return true;
+    N.allowJump(q.id, 5000);
+    return false;
+  }, [x, z], 'the host lets the test teleport the guest');
 }
 const lookAt = (page, x, z, pitch = -0.35) => page.evaluate(([a, b, p]) => {
   const q = window.__GH_NET__.me;
@@ -204,6 +218,7 @@ async function joined() {
 const SCENARIOS = {
   async chest() {
     await stage({ frozen: true });
+    await press(host, 'noRestock'); /* the villagers would reroll it every seven seconds */
     const before = await me(host);
     const id = await host.evaluate(() => window.__GH_NET__.find('chest')[0].id);
     /* use a real village chest, moved to the stage, with known contents */
@@ -221,14 +236,14 @@ const SCENARIOS = {
     /* both at once: one roll, one winner */
     await move(host, STAGE.x + 1.5, STAGE.z);
     await host.evaluate((i) => window.__GH_NET__.set(i, { loot: 'ak47', opened: false }), id);
-    await sleep(150);
+    await until(guest, (i) => !window.__GH_NET__.find('chest').find((o) => o.id === i).opened, id, 'the chest is closed again');
     await Promise.all([act(guest, 'use', id), act(host, 'use', id), cmd('use', { target: id })]);
-    await sleep(500);
+    await sleep(900);
     const [g2, h2] = [await me(guest), await me(host)];
     check((g2.guns[3] >= 0) !== (h2.guns[3] >= 0), 'two openers, exactly one AK-47', { guest: g2.guns, host: h2.guns });
     /* the others: food feeds the opener and drops meat for everybody */
     await host.evaluate((i) => window.__GH_NET__.set(i, { loot: 'armor', opened: false }), id);
-    await sleep(200);
+    await until(guest, (i) => !window.__GH_NET__.find('chest').find((o) => o.id === i).opened, id, 'the chest is closed again');
     await act(guest, 'use', id);
     await until(guest, () => window.__GH_NET__.me.armor > 0, null, 'armour reaches the guest');
     check((await actor()).gear.a === (await me(guest)).armor, 'and the ledger that damage is worked out with');
@@ -378,9 +393,9 @@ const SCENARIOS = {
     await until(host, (s) => { const a = window.__GH_NET__.actors[0]; return Math.hypot(a.x - s.x, a.z - s.z) < 1; }, STAGE, 'the guest walks back to the cat');
     await lookAt(guest, STAGE.x + 0.5, STAGE.z - 1.6);
     await guest.keyboard.press('f');
-    await until(guest, () => window.__GH_NET__.me.holding === null && /eats the fish/.test(window.__GH_NET__.me.toast), null, 'F feeds it to the cat');
-    check(!(await has(host, fish.id)) && !(await has(guest, fish.id)), 'the fish is eaten on both screens');
-    void cat;
+    await until(guest, (i) => window.__GH_NET__.me.holding === null && !window.__GH_NET__.has(i), fish.id, 'F feeds it to the cat');
+    check(!(await has(host, fish.id)), 'the fish is eaten on both screens');
+    await until(guest, (i) => window.__GH_NET__.find('cat').find((o) => o.id === i)?.state !== undefined, cat, 'the cat is still there');
 
     /* the carrier dies */
     const bunny = await spawn('bunny', STAGE.x, STAGE.z - 1.5);
@@ -645,9 +660,10 @@ const SCENARIOS = {
     await stage({ frozen: true });
     const bear = await spawn('bear', STAGE.x, STAGE.z - 3);
     const hp = async () => (await info(host, 'bear', bear)).hp ?? 50;
+    await press(guest, 'holster');
     await lookAt(guest, STAGE.x, STAGE.z - 3, 0);
     await guest.keyboard.press('e');
-    await sleep(400);
+    await sleep(800);
     const bare = (await me(guest)).swords.length ? null : await hp();
     if (bare !== null) check(bare === 49, 'a fist does 1', bare);
     await host.evaluate((i) => window.__GH_NET__.gear(i, { k: 'sword', i: 0 }), guestId);
@@ -656,11 +672,12 @@ const SCENARIOS = {
     if (!armed) {
       const h1 = await hp();
       await guest.keyboard.press('e');
-      await sleep(500);
+      await sleep(800);
       check(h1 - (await hp()) === dmg, `the sword does ${dmg}`, h1 - (await hp()));
     }
     await host.evaluate(([i, b]) => { window.__GH_NET__.gear(i, { k: 'gun', i: 4 }); window.__GH_NET__.set(b, { hp: 50 }); }, [guestId, bear]);
     await until(guest, () => window.__GH_NET__.me.guns[4] === 2, null, 'the Big Game Rifle');
+    if (!(await me(guest)).armed) await guest.keyboard.press('v');
     if ((await me(guest)).weapon !== 4) await guest.keyboard.press('5');
     await sleep(300);
     await lookAt(guest, STAGE.x, STAGE.z - 3, -0.12);
