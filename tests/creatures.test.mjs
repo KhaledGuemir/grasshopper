@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 import { GAITS, PROFILES, createCreatureMotion, legCycle, spring, strideFreq } from '../lib/world/creature-motion.js';
-import { FLIGHT, asleepAt, flightOf, herdHeading, reactDistance, steerStep } from '../lib/world/creature-behavior.js';
+import { FLIGHT, asleepAt, facing, flightOf, flushDistance, herdHeading, reactDistance, steerStep, turnAway } from '../lib/world/creature-behavior.js';
 import { VOICES, createCreatureVoices } from '../lib/world/creature-voices.js';
 
 const THREE = createRequire(import.meta.url)('three');
@@ -324,4 +324,79 @@ test('a herd cannot shout all at once: voices are rate-limited and have an earsh
   const quiet = createCreatureVoices(mute, () => 0);
   assert.equal(quiet.say('moo', 1, 1), false);
   assert.equal(mute.log.length, 0);
+});
+
+/* ---------- regressions from the behaviour review ---------- */
+
+/* a wall along x = 0: everything must stay at x >= 0 */
+const seeded = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+
+test('a wanderer that touches a wall turns clear of it instead of jittering against it', () => {
+  assert.equal(turnAway(1.2, 0, 0, 0.5), 1.2, 'no push, no change');
+  assert.equal(turnAway(Math.PI / 2, 1, 0, 0.9), Math.PI / 2, 'already leading away: the heading is kept');
+  for (const r of [0, 0.3, 0.7, 1]) {
+    const d = turnAway(-Math.PI / 2, 1, 0, r);
+    assert.ok(Math.sin(d) > 0.5, 'heading into the wall is swapped for one that leads clear');
+  }
+  for (const kind of ['cow', 'elephant', 'horse', 'sheep', 'lion', 'penguin', 'chicken']) {
+    const W = FLIGHT[kind], times = [];
+    for (let run = 1; run <= 25; run++) {
+      const rand = seeded(run * 7919), S = { v: 0, yaw: -Math.PI / 2, go: 0 };
+      let x = 0, dir = -Math.PI / 2, t = 0;
+      for (; t < 60 && x < 1.5; t += 1 / 60) {
+        steerStep(S, dir, W.walk, 1 / 60, W.turn, W.acc);
+        x += Math.sin(S.yaw) * S.go / 60;
+        if (x < 0) { dir = turnAway(dir, -x, 0, rand()); x = 0; }
+      }
+      times.push(t);
+    }
+    times.sort((a, b) => a - b);
+    assert.ok(times[12] < 10 && times[24] < 20, kind + ' median ' + times[12].toFixed(1) + ' s, worst ' + times[24].toFixed(1) + ' s');
+  }
+});
+
+test('a villager against a wall finishes turning round before giving up on the walk', () => {
+  assert.ok(facing(0, 0, 5) && facing(0.9, 0, 5));
+  assert.ok(!facing(Math.PI, 0, 5) && !facing(-1.2, 0, 5));
+  const S = { v: 0, yaw: -Math.PI / 2, go: 0 };
+  let x = 0, z = 0, t = 0;
+  for (; t < 10 && x < 1.5; t += 1 / 60) {
+    steerStep(S, Math.atan2(5 - x, 1 - z), 1.3, 1 / 60, 5.5, 7);
+    x += Math.sin(S.yaw) * S.go / 60;
+    z += Math.cos(S.yaw) * S.go / 60;
+    if (x < 0) { x = 0; assert.ok(!facing(S.yaw, 5 - x, 1 - z), 'must not give up while still turning away'); }
+  }
+  assert.ok(t < 4, 'clear of the wall in ' + t.toFixed(1) + ' s');
+});
+
+test('birds let a walking player into lift reach but flush early from a runner', () => {
+  assert.ok(flushDistance(5.8, false) < 2.75 - 1);
+  assert.ok(flushDistance(9.5, false) > 6);
+  assert.ok(flushDistance(9.5, true) < 2);
+});
+
+test('a stalking cat sinks low but keeps its paws on the ground', () => {
+  for (const key of ['lion', 'tiger']) for (const speed of [0, 1.9]) {
+    const H = PROFILES[key].leg, m = newMotion({ x: 0, z: 1 }), e = quadruped(1);
+    for (const l of e.g.userData.legs) {
+      l.position.y = H;
+      const paw = new THREE.Object3D(); paw.position.y = -H; l.add(paw);
+    }
+    let base = 9, low = 9;
+    const run = (state) => {
+      e.state = state;
+      let min = 9;
+      for (let i = 0; i < 240; i++) {
+        e.g.position.z += speed / 60;
+        m.animate(e, key, 1 / 60, i / 60);
+        if (i < 120) continue;
+        e.g.updateMatrixWorld(true);
+        for (const l of e.g.userData.legs) min = Math.min(min, l.children[0].matrixWorld.elements[13]);
+      }
+      return min;
+    };
+    base = run('walk'); low = run('stalk');
+    assert.ok(e.g.userData.rig.position.y < -0.25 * H, key + ' still crouches visibly');
+    assert.ok(low > base - 0.05, key + ' at ' + speed + ' m/s: paws at ' + low.toFixed(3) + ', walking ' + base.toFixed(3));
+  }
 });
