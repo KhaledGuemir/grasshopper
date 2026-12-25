@@ -91,7 +91,7 @@ try {
   if (OUT) { await host.evaluate(() => { const r = window.__GH_NET__.remotes[0], L = window.land(), rt = L.massifs[0].routes[0], q = rt.reduce((a, b) => (Math.abs(Math.hypot(b[0] - r.x, b[1] - r.z) - 9) < Math.abs(Math.hypot(a[0] - r.x, a[1] - r.z) - 9) ? b : a)); window.__GH_DEBUG__.teleport(q[0], q[1]); window.__GH_DEBUG__.look(Math.atan2(-(r.x - q[0]), -(r.z - q[1])), Math.atan2(r.y - q[2], 9) - 0.1); }); await sleep(2500); await host.screenshot({ path: OUT + 'climb-net-host-sees-climber.png' }); }
 
   /* ---- and leaves the mountain by the short way ---- */
-  const f0 = await peer();
+
   fix = (await peer()).corrections; await guest.evaluate(() => window.__GH_DEBUG__.look(Math.atan2(-(window.__GH_NET__.player.x - window.land().massifs[0].x), -(window.__GH_NET__.player.z - window.land().massifs[0].z)), -0.2));
   [, seen] = await Promise.all([guest.evaluate(async () => { window.key('w', true); await new Promise((r) => setTimeout(r, 11000)); window.key('w', false); }), host.evaluate(() => window.watch(12000))]);
   log('fall', JSON.stringify(seen)); check(seen.top - seen.low > 20, 'the guest came down ' + (seen.top - seen.low).toFixed(0) + ' m');
@@ -105,13 +105,14 @@ try {
     }
     return best;
   });
-  await send(guest, [edge.x, edge.z]);
+  await same('after running down'); check((await peer()).corrections === fix, 'running, sliding and falling down caused no corrections');
+  await send(guest, [edge.x, edge.z]); const f0 = await peer();
   const [drop, view] = await Promise.all([guest.evaluate((e) => new Promise((res) => {
     window.__GH_DEBUG__.look(e.yaw, -0.2); window.key('w', true); window.key('Shift', true); const N = window.__GH_NET__, t0 = performance.now(), o = { air: 0, y0: N.player.y };
     const f = () => { o.air = Math.max(o.air, N.player.jy); if (performance.now() - t0 < 6000) requestAnimationFrame(f); else { window.key('w', false); window.key('Shift', false); o.y1 = N.player.y; res(o); } }; f();
   }), edge), host.evaluate(() => window.watch(6500))]);
   log('cliff', JSON.stringify({ edge, drop, view })); check(drop.air > 3, 'the guest was ' + drop.air.toFixed(1) + ' m off the ground'); check(view.jump < 2.5, 'and was drawn falling, ' + view.jump.toFixed(2) + ' m at most in a frame');
-  await same('after the fall'); const f1 = await peer(); check(f1.corrections - fix === 0 && f1.clamps === f0.clamps, 'falling and sliding caused no corrections'); check(seen.jump < 2.5, 'the fall is drawn smoothly: ' + seen.jump.toFixed(2) + ' m in a frame');
+  await same('after the fall'); const f1 = await peer(); log('host', JSON.stringify([f0.corrections, f0.clamps, f1.corrections, f1.clamps, f1.worst])); check(f1.corrections === f0.corrections && f1.clamps === f0.clamps, 'the cliff caused no corrections'); check(seen.jump < 2.5, 'the fall is drawn smoothly: ' + seen.jump.toFixed(2) + ' m in a frame');
 
   /* ---- the guest walks a cave from mouth to mouth ---- */
   const c = await guest.evaluate(() => { const C = window.land().caves[0]; return { start: window.mouth(0, 0, -9), pts: [window.mouth(0, 0, 6), ...C.pieces.slice(2).map((P) => [P[4], P[5]]), window.mouth(0, C.mouths.length - 1, -9)] }; });
