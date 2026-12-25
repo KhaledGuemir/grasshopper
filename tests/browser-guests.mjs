@@ -312,7 +312,12 @@ const SCENARIOS = {
     await stage({ frozen: true });
     const sheep = await spawn('sheep', STAGE.x, STAGE.z - 2.2);
     await lookAt(guest, STAGE.x, STAGE.z - 2.2, -0.45);
-    await guest.keyboard.press('f');
+    /* every room is another world: with a ripe bush at hand, F eats first */
+    for (let i = 0; i < 4; i++) {
+      await guest.keyboard.press('f');
+      await sleep(500);
+      if ((await me(guest)).holding || !/^Ate /.test((await me(guest)).toast)) break;
+    }
     await until(guest, (i) => window.__GH_NET__.me.holding === i, sheep, 'F lifts the sheep');
     await move(guest, STAGE.x - 4, STAGE.z);
     await guest.evaluate(() => window.__GH_DEBUG__.look(0.6, -0.1));
@@ -372,16 +377,25 @@ const SCENARIOS = {
     await press(guest, 'release');
     await until(host, (i) => !window.__GH_NET__.find('barrel').find((o) => o.id === i).held, barrel, 'and puts it down');
 
-    /* cow, meat, person: only while the host has "lift everything" on, as in solo */
+    /* a person can always be carried */
+    const villager = await spawn('human', STAGE.x + 1, STAGE.z - 1.5, 'person');
+    await act(guest, 'lift', villager);
+    await until(guest, (i) => window.__GH_NET__.me.holding === i, villager, 'the guest picks up a villager');
+    check((await info(host, 'person', villager)).holder === guestId, 'and the host agrees');
+    if (SHOTS) { await sleep(300); await host.screenshot({ path: SHOTS + '/guest-carries-villager.png' }); }
+    await press(guest, 'release');
+    await until(host, (i) => !window.__GH_NET__.find('person').find((o) => o.id === i).held, villager, 'and puts the villager down');
+    await sleep(250);
+
+    /* cow, meat: only while the host has "lift everything" on, as in solo */
     const cow = await spawn('cow', STAGE.x, STAGE.z - 3);
     await act(guest, 'lift', cow);
     await sleep(400);
     check((await me(guest)).holding === null, 'a cow is too heavy');
     await host.evaluate(() => window.__GH_NET__.liftAll(true));
     await until(guest, () => window.__GH_NET__.me.liftAll, null, 'the host\'s "lift everything" reaches the guest');
-    const human = await spawn('human', STAGE.x - 2, STAGE.z - 1, 'person');
     const meat = await spawn('meat', STAGE.x + 1, STAGE.z - 1);
-    for (const [k, id] of [['cow', cow], ['person', human], ['meat', meat]]) {
+    for (const [k, id] of [['cow', cow], ['meat', meat]]) {
       await act(guest, 'lift', id);
       await until(guest, (i) => window.__GH_NET__.me.holding === i, id, `now the guest lifts a ${k}`);
       check((await info(host, k, id)).holder === guestId, 'the host agrees');
