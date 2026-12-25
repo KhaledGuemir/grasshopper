@@ -21,8 +21,16 @@
  *   --query <qs>       extra query string, e.g. "perf=1&q=0"
  *   --shot <dir>       save <dir>/<scenario>.png at the end of each scenario
  *   --spikes           print the five most expensive frames and what was new in them
+ *   --auto             leave the quality governor on (default: pinned to full quality)
  *
  * Scenarios always run in a fresh browser, in god mode, at 1280x800.
+ *
+ * For a before/after pair on the same machine at the same moment, run it
+ * twice: once as is, once with every optimisation switched off through the
+ * game's ?perfoff= flag, e.g.
+ *   --url "http://localhost:3105/?perfoff=bake,static,inst,matrix,grid,lod,warm,spawn,shadow,slice,pace,quality,compile"
+ * Note that the "calls" three.js reports cover the main pass only; the shadow
+ * pass draws on top of that.
  */
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -32,7 +40,7 @@ const args = process.argv.slice(2);
 const opt = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '--gpu' || a === '--uncapped' || a === '--spikes') opt[a.slice(2)] = true;
+  if (a === '--gpu' || a === '--uncapped' || a === '--spikes' || a === '--auto') opt[a.slice(2)] = true;
   else if (a.startsWith('--')) opt[a.slice(2)] = args[++i];
 }
 const CHROME =
@@ -154,6 +162,8 @@ async function runScenario(name) {
     await page.click('#play');
     await page.waitForFunction(() => window.__GH_NET__?.state === 'play', null, { timeout: 30000 });
     await page.evaluate(`${D}.god(true)`);
+    /* same resolution and detail for every run, unless the governor itself is under test */
+    if (!opt.auto) await page.evaluate(`${D}.setQuality&&${D}.setQuality(2,1)`);
     if (sc.setup) await sc.setup(page);
     await sleep(page, sc.settle || 2500);
     const g0 = await page.evaluate(`${D}.render.geometries`);
@@ -176,7 +186,7 @@ async function runScenario(name) {
       out.profile = summariseProfile(profile, top);
     }
     const end = await page.evaluate(`({render:${D}.render,counts:${D}.counts,state:${D}.state,quality:${D}.quality||null,
-      world:window.__GH_WORLD__?window.__GH_WORLD__.checksum:null})`);
+      spawnCost:${D}.spawnCost||null,bake:${D}.bake||null,world:window.__GH_WORLD__?window.__GH_WORLD__.checksum:null})`);
     if (opt.shot) {
       mkdirSync(opt.shot, { recursive: true });
       await page.screenshot({ path: join(opt.shot, name + '.png') });
@@ -204,7 +214,7 @@ for (const n of names) {
     `  upd ${u.avg.toFixed(2)}/${u.p95.toFixed(2)}/${u.max.toFixed(1)}  ren ${re.avg.toFixed(2)}/${re.p95.toFixed(2)}/${re.max.toFixed(1)}  oth ${o.avg.toFixed(2)}/${o.max.toFixed(1)}` +
     `  frame ${f.avg.toFixed(2)}/${f.p95.toFixed(2)}/${f.max.toFixed(1)}  n=${r.rec.frames} >25ms:${h.over25} >33ms:${h.over33} >50ms:${h.over50}` +
     `  worst ${JSON.stringify(r.rec.worst)}  cksum ${r.world}  pr ${r.render.pixelRatio}` + (r.errors.length ? '  ERRORS ' + JSON.stringify(r.errors) : ''));
-  if (opt.spikes && r.rec.spikes) console.log('   spikes ' + JSON.stringify(r.rec.spikes));
+  if (opt.spikes && r.rec.spikes) console.log('   spikes ' + JSON.stringify(r.rec.spikes) + (r.spawnCost ? '\n   spawns ' + JSON.stringify(r.spawnCost) : ''));
   if (r.log) for (const l of r.log) console.log('   t=' + l.t + 's leg ' + l.leg + ' (' + l.end + ' end) geometries=' + l.geometries + ' calls=' + l.calls + ' animals=' + l.animals + ' small=' + l.small + ' persons=' + l.persons + ' disposed=' + l.disposed + ' tracked=' + l.tracked + ' at ' + l.x + ',' + l.z);
   if (r.profile) {
     console.log('   profile: ' + r.profile.totalMs + ' ms sampled');
