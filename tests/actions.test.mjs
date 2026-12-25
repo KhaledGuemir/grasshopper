@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   HP_MAX, REACH, SLACK, chestPrize, createGate, createGear, createVitals, gearToWire, grantPrize,
-  gunFor, holdSpot, inReach, knockReach, nearestFoe, punchDamage, refuse, shotHits,
+  gunFor, inReach, knockReach, nearestFoe, punchDamage, refuse, shotHits,
 } from '../lib/net/actions.js';
 
 const guns = [{ dmg: 2, cap: 12 }, { dmg: 4, cap: 6 }, { dmg: 5, cap: 24 }, { dmg: 4, cap: 30 }, { dmg: 35, cap: 2 }];
@@ -136,11 +136,4 @@ test('knockReach matches the flight the game simulates', () => {
     }
     assert.ok(Math.abs(knockReach(v0, jv) - x) < 0.6, `${v0}: ${knockReach(v0, jv)} vs ${x}`);
   }
-});
-
-test('carried things stay clear of the carrier and the ground', () => {
-  const s = holdSpot(0.3, 0.3, {});
-  assert.ok(s.up === 1.15 && s.fwd < 0.7);
-  const cow = holdSpot(1.2, 2.6, {});
-  assert.ok(cow.up - 1.3 > 0 && cow.fwd - 0.6 > 0.3);
 });

@@ -12,7 +12,7 @@ import { createSky, SKY_GLSL } from '../lib/fx/sky.js';
 import { createWater } from '../lib/fx/water.js';
 import { createWind } from '../lib/fx/wind.js';
 import { createRain } from '../lib/fx/rain.js';
-import { createGfx } from '../lib/fx/post.js';
+import { createGfx, isSoftwareGL } from '../lib/fx/post.js';
 
 const THREE = createRequire(import.meta.url)('three');
 
@@ -70,6 +70,15 @@ test('the sky function never feeds pow() a negative base', () => {
   /* dead opposite the sun the azimuth term rounds to a hair below zero;
      unclamped that was NaN pixels in a vertical line across the sky */
   assert.match(SKY_GLSL, /pow\( clamp\( dot\(/);
+  assert.doesNotMatch(sky.dome.material.fragmentShader, /pow\(\s*dot\(/, 'nor does the dome');
+});
+
+test('only the desktop tier pays for cloud shadows', () => {
+  for (const [level, on] of [[0, false], [1, false], [2, true]]) {
+    sky.setQuality(level);
+    sky.update(sunAt(0.25), 0, 0, 10);
+    assert.equal(sky.uniforms.wcFog.value[26] > 0.004, on, 'tier ' + level);
+  }
 });
 
 test('sky colours follow the hour', () => {
@@ -156,6 +165,42 @@ test('water patches land on the r128 standard shader for every kind', () => {
   assert.match(low.fragmentShader, /#define WATER_LOW/);
 });
 
+test('the sea skips what lies under the islands, but not their open rims', () => {
+  const water = createWater({ THREE });
+  const frag = (kind) => { const s = physical(); water.material(kind).onBeforeCompile(s); return s.fragmentShader; };
+  const sea = frag('sea');
+  const cut = Number(/#define SEA_CUT (\S+)/.exec(sea)[1]);
+  /* a biome island's ground ends at 812 cos(pi/40) m, its shoreline is at 812 * 1.0225 */
+  assert.ok(cut > 812 * 1.0225 - 812 * Math.cos(Math.PI / 40) + 10, 'the gap at the rim still shows water');
+  assert.ok(sea.indexOf('discard;') > 0 && sea.indexOf('discard;') < sea.indexOf('vec3 wN = wFacet('), 'before the expensive part');
+  for (const kind of ['lake', 'river']) assert.doesNotMatch(frag(kind), /SEA_CUT \d/, kind + ' has nothing to cut');
+  for (const kind of ['sea', 'lake', 'river']) assert.match(frag(kind), /wNV = clamp\(dot\(wN, wV\), 0\.0, 1\.0\)/, 'fresnel stays off negative pow() bases');
+});
+
+test('river caps continue the ribbon without covering it', () => {
+  const water = createWater({ THREE });
+  const pts = [[330, 180], [480, 120], [620, 60], [806, 10]], W = 12.2, y = 0.035;
+  const rib = water.riverGeometry(pts, W, y), rp = rib.attributes.position, ru = rib.attributes.uv, len = water.riverLength(pts);
+  assert.ok(Math.abs(len - ru.getY(7)) < 1e-3);
+  assert.equal(water.material('river', { length: len }).userData.water.uniforms.uWLen.value, len);
+  for (const end of [false, true]) {
+    const g = water.capGeometry(pts, W, y, end), p = g.attributes.position, u = g.attributes.uv, n = p.count - 1;
+    const base = end ? 6 : 0, c = pts[end ? 3 : 0], a = pts[end ? 2 : 0], b = pts[end ? 3 : 1];
+    for (const [i, j] of [[0, base], [n, base + 1]]) {
+      assert.deepEqual([p.getX(i), p.getY(i), p.getZ(i)], [rp.getX(j), rp.getY(j), rp.getZ(j)], 'same corner as the ribbon');
+      assert.ok(Math.abs(u.getX(i) - ru.getX(j)) < 1e-6 && Math.abs(u.getY(i) - ru.getY(j)) < 1e-3, 'same uv there');
+    }
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    for (let i = 0; i <= n; i++) {
+      const beyond = ((p.getX(i) - c[0]) * dx + (p.getZ(i) - c[1]) * dz) / l * (end ? 1 : -1);
+      assert.ok(beyond > -1e-3, 'never reaches back over the ribbon');
+      assert.ok(Math.abs((end ? u.getY(i) - len : -u.getY(i)) - beyond) < 1e-3, 'uv counts metres past the end');
+      assert.ok(Math.abs(Math.hypot((u.getX(i) - 0.5) * W, beyond) - W / 2) < 1e-3, 'the arc is the waterline');
+      assert.ok(g.attributes.normal.getY(i) > 0.99, 'faces up');
+    }
+  }
+});
+
 test('water geometry carries what the shader reads', () => {
   const water = createWater({ THREE });
   const ring = (r) => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * Math.PI * 2) * r, Math.sin((i / 8) * Math.PI * 2) * r]);
@@ -222,6 +267,40 @@ test('rain builds one culler-exempt mesh and scales with the tier', () => {
   assert.equal(rain.mesh.visible, false, 'under a roof');
 });
 
+test('rain drifts at the wind\'s own speed however long the session has run', () => {
+  const wind = createWind({ THREE });
+  const rain = createRain({ THREE, scene, camera, renderer });
+  const { uOff, uVel } = rain.mesh.material.uniforms;
+  const tint = new THREE.Color(0.5, 0.5, 0.5), prev = new THREE.Vector3(), dt = 1 / 60;
+  /* fade in over 4.5 s like the game, then a minute of full storm */
+  for (const start of [0, 120, 300, 590, 3600]) {
+    rain.update(start, 0);
+    let first = true;
+    for (let i = 0; i < 65 * 60; i++) {
+      const t = start + i * dt, s = Math.min(1, (i * dt) / 4.5);
+      wind.update(t, s);
+      prev.copy(uOff.value);
+      rain.update(t, s, wind.dir, wind.power, tint, 0);
+      if (s <= 0.02) continue;
+      if (first) { first = false; assert.equal(uOff.value.length(), 0, 'each shower starts from zero'); continue; }
+      const drift = Math.hypot(uOff.value.x - prev.x, uOff.value.z - prev.z) / dt;
+      const slant = Math.hypot(uVel.value.x, uVel.value.z);
+      assert.ok(Math.abs(drift - slant) < 0.01, `t=${t}: drifts at ${drift}, streaks point along ${slant}`);
+      assert.ok(drift < 14, `t=${t}: ${drift} m/s`);
+      if (s === 1) assert.ok(drift > 10, `t=${t}: ${drift} m/s`);
+      assert.ok(Math.abs((prev.y - uOff.value.y) / dt - 25) < 0.01, 'falls at 25 m/s');
+    }
+  }
+  /* a stalled tab, or a clock that was reset, must not fling the drops */
+  prev.copy(uOff.value);
+  rain.update(9000, 1, wind.dir, wind.power, tint, 0);
+  assert.ok(uOff.value.distanceTo(prev) < 3);
+  prev.copy(uOff.value);
+  rain.update(1, 1, wind.dir, wind.power, tint, 0);
+  assert.equal(uOff.value.distanceTo(prev), 0);
+  assert.doesNotMatch(rain.mesh.material.vertexShader, /uTime/);
+});
+
 test('gfx tier 0 draws straight to the canvas and never allocates a target', () => {
   /* the smallest renderer that satisfies createGfx: enough to prove the
      no-post path and the public API without a GL context */
@@ -230,7 +309,8 @@ test('gfx tier 0 draws straight to the canvas and never allocates a target', () 
     info: { autoReset: true, reset() { calls.push('reset'); } },
     capabilities: { isWebGL2: false, maxSamples: 0 },
     extensions: { has: () => false },
-    getContext: () => ({ getExtension: () => null }),
+    getContext: () => ({ getExtension: () => null, isContextLost: () => false }),
+    domElement: new EventTarget(),
     getPixelRatio: () => 1,
     setPixelRatio(r) { calls.push('pr' + r); },
     setRenderTarget(t) { calls.push(t ? 'target' : 'screen'); },
@@ -253,4 +333,97 @@ test('gfx tier 0 draws straight to the canvas and never allocates a target', () 
   assert.equal(gfx.setQuality(-3), 0);
   const capped = createGfx({ THREE, renderer: fake, scene, camera, quality: 2, maxQuality: 1 });
   assert.equal(capped.quality, 1);
+});
+
+/* a renderer that is just real enough to run the whole post chain, with a GL
+   context that can be lost and framebuffers that can be refused */
+function fakeGpu() {
+  const g = { lost: false, complete: true, targets: [], drawn: 0, last: null };
+  const gl = {
+    FRAMEBUFFER: 1, FRAMEBUFFER_COMPLETE: 2,
+    getExtension: () => null,
+    isContextLost: () => g.lost,
+    checkFramebufferStatus: () => (g.complete && !g.lost ? 2 : 0),
+  };
+  const domElement = new EventTarget();
+  domElement.width = 1; domElement.height = 1;
+  g.renderer = {
+    domElement, autoClear: true, info: { autoReset: true, reset() {} },
+    capabilities: { isWebGL2: true, maxSamples: 4 }, extensions: { has: () => true },
+    getContext: () => gl, getPixelRatio: () => 1, setPixelRatio() {},
+    /* like three, attach the depth buffer when a target is first bound */
+    setRenderTarget(t) { g.last = t; if (t && t.wcDepth === undefined) t.wcDepth = t.depthBuffer; },
+    render(s) { if (s === scene) { g.drawn++; g.sceneTarget = g.last; } },
+  };
+  g.lose = () => { g.lost = true; };
+  g.restore = () => { g.lost = false; domElement.dispatchEvent(new Event('webglcontextrestored')); };
+  g.size = (gfx, w, h) => { domElement.width = w; domElement.height = h; gfx.resize(w, h); };
+  return g;
+}
+const quietly = (fn) => {
+  const { warn, error } = console, said = [];
+  console.warn = console.error = (...a) => said.push(a.join(' '));
+  try { fn(); } finally { console.warn = warn; console.error = error; }
+  return said;
+};
+
+test('a restored context gets new targets, depth buffer included', () => {
+  for (const quality of [1, 2]) {
+    const g = fakeGpu(), gfx = createGfx({ THREE, renderer: g.renderer, scene, camera, quality });
+    g.size(gfx, 640, 400);
+    gfx.render(); gfx.render();
+    const before = g.sceneTarget;
+    assert.equal(before.wcDepth, true);
+    assert.equal(before.depthBuffer, false, 'the flag is cleared to keep depth out of the resolve');
+    g.lose(); g.restore();
+    gfx.render();
+    assert.notEqual(g.sceneTarget, before, 'the stale target is replaced');
+    assert.equal(g.sceneTarget.wcDepth, true, 'and the new one is depth tested');
+    assert.equal(gfx.quality, quality);
+  }
+});
+
+test('nothing is drawn or judged while the context is lost', () => {
+  const g = fakeGpu(), gfx = createGfx({ THREE, renderer: g.renderer, scene, camera, quality: 2 });
+  g.size(gfx, 640, 400);
+  gfx.render();
+  const said = quietly(() => {
+    g.lose();
+    const n = g.drawn;
+    g.size(gfx, 400, 640);
+    gfx.render(); gfx.render();
+    assert.equal(g.drawn, n);
+    g.restore();
+    gfx.render();
+    assert.equal(g.drawn, n + 1);
+  });
+  assert.deepEqual(said, []);
+  assert.deepEqual({ ...gfx.info }, { level: 2, hdr: true, msaa: true, width: 400, height: 640 });
+});
+
+test('a driver that refuses every target drops to tier 0 and says so once', () => {
+  const g = fakeGpu(), gfx = createGfx({ THREE, renderer: g.renderer, scene, camera, quality: 2 }), seen = [];
+  gfx.onQuality((l) => seen.push(l));
+  g.complete = false;
+  const said = quietly(() => { g.size(gfx, 640, 400); gfx.render(); });
+  assert.equal(said.length, 3, 'hdr + msaa, msaa, plain');
+  assert.deepEqual(seen, [2, 0], 'water, rain and shadows follow');
+  assert.equal(gfx.info.level, 0);
+  assert.equal(g.sceneTarget, null, 'drawn straight to the canvas');
+});
+
+test('software rendering is recognised by name', () => {
+  const gl = (name, masked) => ({
+    RENDERER: 1, getExtension: () => (masked ? null : { UNMASKED_RENDERER_WEBGL: 2 }),
+    getParameter: (p) => (p === (masked ? 1 : 2) ? name : 'WebKit WebGL'),
+  });
+  for (const n of ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', 'llvmpipe (LLVM 15.0.7, 256 bits)', 'softpipe',
+    'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0)', 'Apple Software Renderer']) {
+    assert.equal(isSoftwareGL(gl(n)), true, n);
+    assert.equal(isSoftwareGL(gl(n, true)), true, n + ' without the extension');
+  }
+  for (const n of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Adreno (TM) 640', 'Mali-G78', 'Mesa Intel(R) UHD Graphics 620 (KBL GT2)', '']) {
+    assert.equal(isSoftwareGL(gl(n)), false, n);
+  }
+  assert.equal(isSoftwareGL({ getExtension() { throw new Error('lost'); } }), false);
 });

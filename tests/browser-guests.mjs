@@ -3,7 +3,7 @@
  *   GAME_URL=http://localhost:3114/ node tests/browser-guests.mjs            all scenarios
  *   GAME_URL=http://localhost:3114/ node tests/browser-guests.mjs ride leave   only these
  *
- * Scenarios: chest eat carry ride attack tornado weapon cheat leave
+ * Scenarios: chest eat carry ride attack tornado weapon cheat car stall leave
  * Each takes well under a minute after the set-up (about 20 s on a GPU).
  *
  *   GAME_GPU=1 / 0       real GPU / SwiftShader (default: GPU on macOS). The
@@ -155,6 +155,11 @@ async function setup() {
   const context = await browser.newContext({ viewport: { width: 1100, height: 700 } });
   /* both tabs meet on loopback: see tests/browser.mjs */
   await context.addInitScript((lag) => {
+    /* window.__HIDDEN__ = true: no animation frames, as in a tab in the background */
+    const raf = window.requestAnimationFrame.bind(window);
+    const wait = [];
+    window.requestAnimationFrame = (f) => raf(function run(t) { if (window.__HIDDEN__) wait.push(f); else f(t); });
+    window.__show = () => { window.__HIDDEN__ = false; for (const f of wait.splice(0)) raf(f); };
     if (typeof RTCDataChannel === 'undefined') return;
     if (lag) {
       const send = RTCDataChannel.prototype.send;
@@ -662,8 +667,18 @@ const SCENARIOS = {
     const hp = async () => (await info(host, 'bear', bear)).hp ?? 50;
     await press(guest, 'holster');
     await lookAt(guest, STAGE.x, STAGE.z - 3, 0);
+    /* the look and sound of it: once per blow, and none for a blow that is too early */
+    await guest.evaluate(() => {
+      const f = window.__GH_NET__.feel;
+      window.__calls = { swing: 0, struck: 0, shot: 0, shotHit: 0 };
+      for (const k of Object.keys(window.__calls)) { const old = f[k]; f[k] = (...a) => { window.__calls[k]++; return old(...a); }; }
+    });
+    const calls = () => guest.evaluate(() => { const c = window.__calls; window.__calls = { swing: 0, struck: 0, shot: 0, shotHit: 0 }; return c; });
+    await guest.keyboard.press('e');
     await guest.keyboard.press('e');
     await sleep(800);
+    const c1 = await calls();
+    check(c1.swing === 1 && c1.struck === 1 && c1.shot === 0, 'one swing and one impact for two quick presses', c1);
     const bare = (await me(guest)).swords.length ? null : await hp();
     if (bare !== null) check(bare === 49, 'a fist does 1', bare);
     await host.evaluate((i) => window.__GH_NET__.gear(i, { k: 'sword', i: 0 }), guestId);
@@ -682,8 +697,13 @@ const SCENARIOS = {
     await sleep(300);
     await lookAt(guest, STAGE.x, STAGE.z - 3, -0.12);
     const p0 = await info(host, 'bear', bear);
+    await calls();
+    await guest.keyboard.press('e');
     await guest.keyboard.press('e');
     await sleep(600);
+    const c2 = await calls();
+    check(c2.shot === 1 && c2.shotHit === 1 && c2.swing === 0, 'one shot is seen and heard once', c2);
+    check((await me(guest)).guns[4] === 1, 'and costs one cartridge');
     check((await hp()) === 15, 'one shot does 35', await hp());
     check(dist(p0, await info(host, 'bear', bear)) > 0.05, 'and pushes it back');
     check((await actor()).gear.g[4] === 1, 'the host counts the cartridge');
@@ -758,6 +778,72 @@ const SCENARIOS = {
     await sleep(500);
     const hits = 1000 - (await info(host, 'cow', cow)).hp;
     check(hits > 0 && hits < 14, 'a thousand punches in a second or two are a handful', hits);
+  },
+
+  async car() {
+    await stage({ frozen: true });
+    const id = await host.evaluate(([x, z]) => {
+      const N = window.__GH_NET__, c = N.find('car').sort((a, b) => a.d - b.d)[0];
+      return N.put(c.id, x, z) && c.id;
+    }, [STAGE.x, STAGE.z - 2.5]);
+    const at = (page) => info(page, 'car', id);
+    /* cars far away are not reported until they are near: put it there for both */
+    await until(guest, ([i, z]) => { const e = window.__GH_NET__.find('car').find((o) => o.id === i); return e && Math.abs(e.z - z) < 0.5; }, [id, STAGE.z - 2.5], 'the guest sees the car');
+    const enter = (page) => page.evaluate((i) => window.__GH_NET__.enterCar(i), id);
+    check(await enter(guest), 'the guest gets in');
+    await until(host, (i) => window.__GH_NET__.debug.peers[0].car === i, id, 'the host knows');
+    await move(host, STAGE.x + 3, STAGE.z - 2.5);
+    check(!(await enter(host)), 'the host cannot get into the same car');
+    /* rolling exit */
+    await guest.bringToFront();
+    await guest.keyboard.down('w');
+    await sleep(1600);
+    await guest.keyboard.up('w');
+    await guest.evaluate(() => window.__GH_NET__.exitCar());
+    const left = await at(guest);
+    let back = 0;
+    for (let i = 0; i < 20; i++) { await sleep(60); back = Math.max(back, dist(left, await at(guest))); }
+    check(dist(left, await at(host)) < 0.3, 'the car stands where the guest left it', dist(left, await at(host)));
+    check(back < 0.3, 'and never jumps back on its screen', back);
+    /* the other way round, and a guest who was not told in time */
+    await move(host, left.x + 2, left.z);
+    check(await enter(host), 'now the host takes it');
+    await until(guest, (i) => window.__GH_NET__.find('car').find((o) => o.id === i).driver, id, 'the guest sees that it is taken');
+    check(!(await enter(guest)), 'and cannot get in');
+    await guest.evaluate((i) => { window.__GH_NET__.set(i, { netDriver: null }); window.__GH_NET__.enterCar(i); }, id);
+    await until(guest, () => !window.__GH_NET__.car, null, 'one who got in at the same moment is put out', 4000);
+    await host.evaluate(() => window.__GH_NET__.exitCar());
+    await until(guest, (i) => !window.__GH_NET__.find('car').find((o) => o.id === i).driver, id, 'the car is free again');
+  },
+
+  async stall() {
+    await stage({ frozen: true });
+    await spawn('horse', STAGE.x + 3, STAGE.z - 5);
+    await sleep(1500);
+    const count = () => guest.evaluate(() => { const N = window.__GH_NET__; return N.entityIds.filter((i) => N.entity(i)?.seen).length; });
+    const ids = () => guest.evaluate(() => window.__GH_NET__.entityIds.filter((i) => window.__GH_NET__.entity(i)?.seen).sort().join());
+    const n = await count();
+    const before = await ids();
+    check(n > 8, 'the guest has a world around it', n);
+    await host.evaluate(() => { window.__HIDDEN__ = true; });
+    await sleep(7000);
+    check((await count()) === n, 'seven seconds without the host change nothing', [n, await count()]);
+    await host.evaluate(() => window.__show());
+    let least = n;
+    for (let i = 0; i < 25; i++) { await sleep(100); least = Math.min(least, await count()); }
+    check(least >= n - 1, 'nor does its return', [n, least]);
+    const kept = before.split(',').filter((i) => i);
+    const now = new Set((await ids()).split(','));
+    check(kept.filter((i) => !now.has(i)).length <= 1, 'the same animals, not new ones');
+    /* what really goes away still does */
+    await host.evaluate(() => { for (const p of window.__GH_NET__.find('horse')) window.__GH_NET__.put(p.id, 2000, 2000); });
+    await until(guest, () => window.__GH_NET__.find('horse', 500).length === 0, null, 'an animal that leaves is forgotten', 9000);
+    /* the guest's own tab in the background */
+    await guest.evaluate(() => { window.__HIDDEN__ = true; });
+    await until(host, () => window.__GH_NET__.remoteCount === 0, null, 'a silent guest is taken off the stage', 14000);
+    await guest.evaluate(() => window.__show());
+    const name = await until(host, (i) => window.__GH_NET__.name(i), guestId, 'it comes back');
+    check(name === 'Gus', 'under its own name', name);
   },
 
   async leave() {

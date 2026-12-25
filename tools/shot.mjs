@@ -17,8 +17,12 @@
  *                    only meaningful with --gpu; draw calls are valid either way)
  *   --menu           stay on the start menu instead of pressing Play
  *   --third          switch to the third-person camera (F3)
+ *   --auto-quality   leave the quality governor running (default: pinned to
+ *                    full quality, so screenshots never depend on machine load)
  *
- * Prints one JSON object: render stats, frame pacing, entity counts, page errors.
+ * Prints one JSON object: render stats, frame pacing, CPU ms per frame (update /
+ * render), quality level, entity counts, page errors. For scripted scenarios,
+ * hitch counts and CPU profiles see tools/perf.mjs.
  * Exits 1 when the page threw or logged an error.
  */
 import { chromium } from 'playwright-core';
@@ -30,6 +34,7 @@ for (let i = 0; i < args.length; i++) {
   if (a === '--gpu') opt.gpu = true;
   else if (a === '--menu') opt.menu = true;
   else if (a === '--third') opt.third = true;
+  else if (a === '--auto-quality') opt.autoQuality = true;
   else if (a === '--eval') opt.evals.push(args[++i]);
   else if (a.startsWith('--')) opt[a.slice(2)] = args[++i];
 }
@@ -72,6 +77,9 @@ try {
     await page.click('#play');
     await page.waitForFunction(() => window.__GH_NET__?.state === 'play', null, { timeout: 30000 });
     await page.evaluate(() => window.__GH_DEBUG__.god(true));
+    /* full quality for every screenshot, however busy the machine is (the
+       governor would otherwise lower the resolution; --auto-quality leaves it on) */
+    if (!opt.autoQuality) await page.evaluate(() => window.__GH_DEBUG__.setQuality && window.__GH_DEBUG__.setQuality(2, 1));
     if (opt.third) await page.keyboard.press('F3');
   }
   const evalResults = [];
@@ -90,6 +98,8 @@ try {
   const report = await page.evaluate(() => ({
     render: window.__GH_DEBUG__.render,
     frame: window.__GH_DEBUG__.frame,
+    cpu: window.__GH_DEBUG__.cpu || null,
+    quality: window.__GH_DEBUG__.quality || null,
     counts: window.__GH_DEBUG__.counts,
     state: window.__GH_DEBUG__.state,
     world: window.__GH_WORLD__ ? { seed: window.__GH_WORLD__.seed, checksum: window.__GH_WORLD__.checksum } : null,
