@@ -193,15 +193,6 @@ export default function Game() {
             <span className="k">Found</span>
             <b id="foundN">0/51</b>
           </div>
-          <div className="pill stat" id="timePill" title="Time of day">
-            <span className="k">Time</span>
-            <b id="timeN">07:12 Morning</b>
-          </div>
-          <div className="pill stat" id="compassPill" title="Compass direction">
-            <span className="k">Dir</span>
-            <b id="compassDir">N</b>
-            <div id="compassNeedle">↑</div>
-          </div>
           <div className="pill stat" id="armorPill" title="Armor reduces damage from beasts and hunters" hidden>
             <span className="k">Armor</span>
             <b id="armorN">0%</b>
@@ -213,34 +204,23 @@ export default function Game() {
           <button className="pill" id="inviteBtn" type="button" title="Invite players — code, link and QR (I)" hidden>
             INVITE
           </button>
-          <div
-            className="pill stat"
-            id="ammoPill"
-            title="Tap (or press V) for the next weapon, then empty hands — 1 pistol, 2 shotgun, 3 rifle, 4 AK-47, 5 Big Game Rifle, 6 Frostbite, 7 Sandstorm, 8 Pni's Bane RPG"
-            hidden
-          >
-            <span className="k" id="gunName">Pistol</span>
-            <b id="ammoN">12</b>
-          </div>
-          <div className="pill stat" id="swordPill" title="Sword — press Q to cycle the blades you own" hidden>
-            <span className="k" id="swordName">Sword</span>
-            <b id="swordDmg">6</b>
-          </div>
-          <div
-            className="pill stat"
-            id="rodPill"
-            title="Fishing rod — press R to take it out, E to cast and reel in"
-            hidden
-          >
-            <span className="k">Rod</span>
-            <b>R</b>
-          </div>
           <div className="pill stat" id="flyPill" title="Admin flight is on — look up and press W to climb" hidden>
             <b>FLY</b>
           </div>
           <button className="pill" id="adminBtn" type="button" title="Open the admin panel (P)" hidden>
             ADMIN
           </button>
+        </div>
+        <div id="miniMap" role="button" aria-label="Open the world map" title="World map (N)">
+          <canvas id="miniCanvas" width="150" height="150" />
+          <span className="miniN" aria-hidden="true">N</span>
+          <div className="miniInfo">
+            <b id="timeN">07:12 Morning</b>
+            <span title="The way you are looking">
+              <b id="compassDir">N</b>
+              <span id="compassNeedle">↑</span>
+            </span>
+          </div>
         </div>
         <div id="cross" />
         <div id="mobhp" hidden>
@@ -254,6 +234,7 @@ export default function Game() {
         </div>
         <div id="toast" />
         <div id="prompt" />
+        <div id="hotbar" role="toolbar" aria-label="Quick bar" />
         <div id="touch">
           <div id="stick">
             <div id="knob" />
@@ -639,6 +620,12 @@ export default function Game() {
           </div>
           <div className="invGrid">
             <section className="invSection">
+              <h2>
+                Food bag <small id="invBagN">0/12</small>
+              </h2>
+              <div className="invList" id="invFood" />
+            </section>
+            <section className="invSection">
               <h2>Weapons</h2>
               <div className="invList" id="invGuns" />
             </section>
@@ -656,8 +643,37 @@ export default function Game() {
             </section>
           </div>
           <p className="mpNote invHint">
-            Press <kbd>Tab</kbd> or <kbd>Esc</kbd> to close · click an owned weapon or blade to equip it.
+            Tap food to eat it, or a weapon to take it out.
           </p>
+        </div>
+      </div>
+
+      <div className="wrap" id="mapPanel" hidden>
+        <div className="card mapCard">
+          <div className="invHead">
+            <h1>Map</h1>
+            <div className="mapBtns">
+              <button className="invClose" id="mapIn" type="button" aria-label="Zoom in">
+                +
+              </button>
+              <button className="invClose" id="mapOut" type="button" aria-label="Zoom out">
+                −
+              </button>
+              <button className="invClose" id="mapClose" type="button" aria-label="Close the map" title="Close (N)">
+                ×
+              </button>
+            </div>
+          </div>
+          <canvas id="mapCanvas" width="600" height="600" role="img" aria-label="Map of the world, north is up" />
+          <div className="mapKey">
+            <span className="kFriend">Friend</span>
+            <span className="kPerson">Person</span>
+            <span className="kChest">Chest</span>
+            <span className="kCar">Car</span>
+            <span className="kMount">Horse / camel</span>
+            <span className="kBeast">Danger</span>
+            <span className="kCave">Cave</span>
+          </div>
         </div>
       </div>
 

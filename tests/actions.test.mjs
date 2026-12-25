@@ -86,7 +86,7 @@ test('damage comes from the ledger, not from the message', () => {
   grantPrize(g, { k: 'ammo' }, defs);
   assert.equal(g.ammo[4], 2);
   assert.equal(g.ammo[0], 0, 'ammunition for guns you do not own stays out');
-  assert.deepEqual(gearToWire(g), { g: [-1, -1, -1, -1, 2], s: [1], a: 0, r: 0 });
+  assert.deepEqual(gearToWire(g), { g: [-1, -1, -1, -1, 2], s: [1], a: 0, r: 0, b: undefined });
 });
 
 test('a shot has as many hits as pellets, whatever the list says', () => {

@@ -214,13 +214,17 @@ No paid service or payment method is required for the default setup.
 | **F** | Interact: lift & carry, mount, feed, eat fruit or dropped meat even with a gun drawn, open a chest, dismount, or get in/out of a city car |
 | **T** | Talk to the person in front of you (F picks them up) |
 | **G** | Descend a tower floor (or mount a target while in admin) |
+| **F** on a friend | In a room: pick another player up and carry them. **F** puts them down; the one carried can jump off with **Space** or **F** |
+| **C** | Put the meat, fish or fruit in front of you in your bag (up to 12) |
+| **H** | Eat from your bag |
+| **N** | World map (or tap the mini map); **+** and **−** zoom |
 | **1 – 8** | Select weapon (pistol / shotgun / rifle / AK-47 / Big Game Rifle / Frostbite Rifle / Sandstorm LMG / Pni's Bane RPG) |
-| **V** | Next weapon: each gun you own, then your sword, then empty hands (on a phone, tap the weapon label) |
+| **V** | Next weapon: each gun you own, then your sword, then empty hands (on a phone, tap the thing in your hands in the quick bar) |
 | **X** or **0** | Empty hands — puts away the gun, sword and rod |
 | **Q** | Cycle through the swords you own |
 | **P** | Open the admin panel |
 | **B** | Toggle admin fly mode |
-| **Tab** | Open or close your inventory (weapons, blades, armor, field notes) |
+| **Tab** | Open or close your inventory (food bag, weapons, blades, armor, field notes); on a phone, tap the bag |
 | **I** | Open the multiplayer invite panel (code, link, QR) |
 | **M** | Mute / unmute sound |
 | **F2** | Toggle the cheat console |
