@@ -72,6 +72,11 @@ test('springs settle on their target without blowing up at a 20 fps step', () =>
   const s = new Float32Array(2);
   for (let i = 0; i < 200; i++) spring(s, 0, 1, 12, 0.05);
   assert.ok(Math.abs(s[0] - 1) < 1e-3);
+  /* the stiffest spring in the game: a chicken's head */
+  const h = new Float32Array(2);
+  let worst = 0;
+  for (let i = 0; i < 2400; i++) worst = Math.max(worst, Math.abs(spring(h, 0, 1, 26, 0.05, 0.75)));
+  assert.ok(worst < 2 && Math.abs(h[0] - 1) < 1e-3, 'a stiff spring stays stable on slow frames');
   const c = new Float32Array(2);
   let peak = 0;
   for (let i = 0; i < 400; i++) peak = Math.max(peak, spring(c, 0, 1, 9, 1 / 60));
