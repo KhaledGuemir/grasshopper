@@ -9,6 +9,10 @@ import {
   wantedCount, weatherActivity, wetness, windowLevel,
 } from '../lib/world/insect-rules.js';
 import { createInsects } from '../lib/world/insects.js';
+import { mulberry32 } from '../lib/world/rng.js';
+
+/* the insects think with Math.random: fix the sequence so a hunt cannot miss by luck */
+Math.random = mulberry32(4242);
 
 const NOON = 0.25, DUSK = 0.5, MIDNIGHT = 0.75, DAWN = 0.0;
 const fair = (dayT, biome) => ({ dayT, storm: 0, biome: biome || null, wet: 0 });
