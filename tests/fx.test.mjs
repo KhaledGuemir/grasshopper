@@ -12,7 +12,7 @@ import { createSky, SKY_GLSL } from '../lib/fx/sky.js';
 import { createWater } from '../lib/fx/water.js';
 import { createWind } from '../lib/fx/wind.js';
 import { createRain } from '../lib/fx/rain.js';
-import { createGfx } from '../lib/fx/post.js';
+import { createGfx, isSoftwareGL } from '../lib/fx/post.js';
 
 const THREE = createRequire(import.meta.url)('three');
 
@@ -264,7 +264,8 @@ test('gfx tier 0 draws straight to the canvas and never allocates a target', () 
     info: { autoReset: true, reset() { calls.push('reset'); } },
     capabilities: { isWebGL2: false, maxSamples: 0 },
     extensions: { has: () => false },
-    getContext: () => ({ getExtension: () => null }),
+    getContext: () => ({ getExtension: () => null, isContextLost: () => false }),
+    domElement: new EventTarget(),
     getPixelRatio: () => 1,
     setPixelRatio(r) { calls.push('pr' + r); },
     setRenderTarget(t) { calls.push(t ? 'target' : 'screen'); },
@@ -287,4 +288,97 @@ test('gfx tier 0 draws straight to the canvas and never allocates a target', () 
   assert.equal(gfx.setQuality(-3), 0);
   const capped = createGfx({ THREE, renderer: fake, scene, camera, quality: 2, maxQuality: 1 });
   assert.equal(capped.quality, 1);
+});
+
+/* a renderer that is just real enough to run the whole post chain, with a GL
+   context that can be lost and framebuffers that can be refused */
+function fakeGpu() {
+  const g = { lost: false, complete: true, targets: [], drawn: 0, last: null };
+  const gl = {
+    FRAMEBUFFER: 1, FRAMEBUFFER_COMPLETE: 2,
+    getExtension: () => null,
+    isContextLost: () => g.lost,
+    checkFramebufferStatus: () => (g.complete && !g.lost ? 2 : 0),
+  };
+  const domElement = new EventTarget();
+  domElement.width = 1; domElement.height = 1;
+  g.renderer = {
+    domElement, autoClear: true, info: { autoReset: true, reset() {} },
+    capabilities: { isWebGL2: true, maxSamples: 4 }, extensions: { has: () => true },
+    getContext: () => gl, getPixelRatio: () => 1, setPixelRatio() {},
+    /* like three, attach the depth buffer when a target is first bound */
+    setRenderTarget(t) { g.last = t; if (t && t.wcDepth === undefined) t.wcDepth = t.depthBuffer; },
+    render(s) { if (s === scene) { g.drawn++; g.sceneTarget = g.last; } },
+  };
+  g.lose = () => { g.lost = true; };
+  g.restore = () => { g.lost = false; domElement.dispatchEvent(new Event('webglcontextrestored')); };
+  g.size = (gfx, w, h) => { domElement.width = w; domElement.height = h; gfx.resize(w, h); };
+  return g;
+}
+const quietly = (fn) => {
+  const { warn, error } = console, said = [];
+  console.warn = console.error = (...a) => said.push(a.join(' '));
+  try { fn(); } finally { console.warn = warn; console.error = error; }
+  return said;
+};
+
+test('a restored context gets new targets, depth buffer included', () => {
+  for (const quality of [1, 2]) {
+    const g = fakeGpu(), gfx = createGfx({ THREE, renderer: g.renderer, scene, camera, quality });
+    g.size(gfx, 640, 400);
+    gfx.render(); gfx.render();
+    const before = g.sceneTarget;
+    assert.equal(before.wcDepth, true);
+    assert.equal(before.depthBuffer, false, 'the flag is cleared to keep depth out of the resolve');
+    g.lose(); g.restore();
+    gfx.render();
+    assert.notEqual(g.sceneTarget, before, 'the stale target is replaced');
+    assert.equal(g.sceneTarget.wcDepth, true, 'and the new one is depth tested');
+    assert.equal(gfx.quality, quality);
+  }
+});
+
+test('nothing is drawn or judged while the context is lost', () => {
+  const g = fakeGpu(), gfx = createGfx({ THREE, renderer: g.renderer, scene, camera, quality: 2 });
+  g.size(gfx, 640, 400);
+  gfx.render();
+  const said = quietly(() => {
+    g.lose();
+    const n = g.drawn;
+    g.size(gfx, 400, 640);
+    gfx.render(); gfx.render();
+    assert.equal(g.drawn, n);
+    g.restore();
+    gfx.render();
+    assert.equal(g.drawn, n + 1);
+  });
+  assert.deepEqual(said, []);
+  assert.deepEqual({ ...gfx.info }, { level: 2, hdr: true, msaa: true, width: 400, height: 640 });
+});
+
+test('a driver that refuses every target drops to tier 0 and says so once', () => {
+  const g = fakeGpu(), gfx = createGfx({ THREE, renderer: g.renderer, scene, camera, quality: 2 }), seen = [];
+  gfx.onQuality((l) => seen.push(l));
+  g.complete = false;
+  const said = quietly(() => { g.size(gfx, 640, 400); gfx.render(); });
+  assert.equal(said.length, 3, 'hdr + msaa, msaa, plain');
+  assert.deepEqual(seen, [2, 0], 'water, rain and shadows follow');
+  assert.equal(gfx.info.level, 0);
+  assert.equal(g.sceneTarget, null, 'drawn straight to the canvas');
+});
+
+test('software rendering is recognised by name', () => {
+  const gl = (name, masked) => ({
+    RENDERER: 1, getExtension: () => (masked ? null : { UNMASKED_RENDERER_WEBGL: 2 }),
+    getParameter: (p) => (p === (masked ? 1 : 2) ? name : 'WebKit WebGL'),
+  });
+  for (const n of ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', 'llvmpipe (LLVM 15.0.7, 256 bits)', 'softpipe',
+    'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0)', 'Apple Software Renderer']) {
+    assert.equal(isSoftwareGL(gl(n)), true, n);
+    assert.equal(isSoftwareGL(gl(n, true)), true, n + ' without the extension');
+  }
+  for (const n of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Adreno (TM) 640', 'Mali-G78', 'Mesa Intel(R) UHD Graphics 620 (KBL GT2)', '']) {
+    assert.equal(isSoftwareGL(gl(n)), false, n);
+  }
+  assert.equal(isSoftwareGL({ getExtension() { throw new Error('lost'); } }), false);
 });
