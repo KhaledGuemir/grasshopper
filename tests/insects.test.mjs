@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 
 import {
   INSECTS, INSECT_KINDS, LEGACY_KINDS, NEW_KINDS, NEW_FIND_COUNT, activity, ballRoll, biomeWeight, cricketChirpGap,
-  dayPhase, flashLevel, foodOf, hopArc, hourActivity, hunts, inchwormPose, isInsectKind, isPrey, labelOf,
-  nextSpawnKind, nightWarmth, preyKinds, shouldRetire, shouldShelter, sings, speciesOfKind, trailOffset,
-  wantedCount, weatherActivity, windowLevel,
+  dayPhase, flashLevel, foodOf, grabHurts, hopArc, hourActivity, hunts, inchwormPose, isInsectKind, isPrey, labelOf,
+  nextSpawnKind, nightWarmth, outLevel, preyKinds, shouldRetire, shouldShelter, sings, speciesOfKind, trailOffset,
+  wantedCount, weatherActivity, wetness, windowLevel,
 } from '../lib/world/insect-rules.js';
 
 const NOON = 0.25, DUSK = 0.5, MIDNIGHT = 0.75, DAWN = 0.0;
-const fair = (dayT, biome) => ({ dayT, storm: 0, biome: biome || null });
+const fair = (dayT, biome) => ({ dayT, storm: 0, biome: biome || null, wet: 0 });
+const rainy = (dayT, biome) => ({ dayT, storm: 0.8, biome: biome || null, wet: 1 });
+const DAMP = INSECT_KINDS.filter((k) => INSECTS[k].rain);
 
 test('every species has a complete, sane rule set', () => {
   assert.ok(NEW_KINDS.length >= 8, 'at least eight species beyond the original five');
@@ -18,11 +20,12 @@ test('every species has a complete, sane rule set', () => {
     assert.ok(d.label && d.species, `${kind} has names`);
     assert.ok(d.cap >= 1 && d.cap <= 12, `${kind} cap is small`);
     assert.ok(Array.isArray(d.hours) && d.hours.length, `${kind} has hours`);
-    assert.ok(d.storm > 0 && d.storm <= 1, `${kind} has a storm limit`);
+    assert.ok(d.rain || (d.storm > 0 && d.storm <= 1), `${kind} has a storm limit`);
     assert.ok(d.spawn[1] > d.spawn[0] && d.despawn > d.spawn[1], `${kind} despawns further out than it spawns`);
     assert.ok(Array.isArray(d.eatenBy), `${kind} lists its predators`);
     assert.ok(Object.values(d.biomes).every((w) => w > 0 && w <= 1), `${kind} biome weights are shares`);
-    assert.ok(hourActivity(kind, NOON) > 0.5 || hourActivity(kind, MIDNIGHT) > 0.2 || hourActivity(kind, DUSK) > 0.5, `${kind} is awake at some point`);
+    assert.ok(hourActivity(kind, NOON) > 0.5 || hourActivity(kind, MIDNIGHT) > 0.2 || hourActivity(kind, DUSK) > 0.5 || outLevel(kind, rainy(NOON)) > 0.5, `${kind} is out at some point`);
+    assert.ok(/^[a-z][a-z -]+$/.test(d.species) && !/insect|bug$/.test(d.species.replace('pill bug', '').replace('ladybug', '')), `${kind} goes by its real name`);
   }
   assert.deepEqual(LEGACY_KINDS, ['bee', 'butterfly', 'ant']);
   assert.equal(NEW_FIND_COUNT, NEW_KINDS.length + 1);
@@ -88,6 +91,7 @@ test('day insects sleep at night and night insects by day', () => {
 
 test('storms send everything to shelter, the delicate flyers first', () => {
   for (const kind of INSECT_KINDS) {
+    if (INSECTS[kind].rain) continue;
     const limit = INSECTS[kind].storm;
     assert.equal(weatherActivity(kind, 0), 1);
     assert.equal(weatherActivity(kind, 1), 0, `${kind} is sheltering in a full storm`);
@@ -127,9 +131,12 @@ test('wanted counts follow the cap, the hour and the weather', () => {
   const n = wantedCount('bee', { dayT: NOON, storm: INSECTS.bee.storm * 0.75, biome: null });
   assert.ok(Number.isInteger(n) && n >= 1 && n < INSECTS.bee.cap);
   assert.equal(wantedCount('nonsense', fair(NOON)), 0);
-  let total = 0;
-  for (const kind of NEW_KINDS) total += INSECTS[kind].cap;
-  assert.ok(total <= 60, 'the whole new population stays small enough to draw cheaply');
+  /* day, night and rain each bring out a different cast, never everyone at once */
+  for (const env of [fair(NOON), fair(0.6), rainy(NOON), fair(NOON, 'savanna'), fair(0.6, 'desert')]) {
+    let total = 0;
+    for (const kind of NEW_KINDS) total += wantedCount(kind, env);
+    assert.ok(total <= 48, `at most a few dozen small creatures at a time (${total})`);
+  }
 });
 
 test('spawning fills the emptiest species first and respects vetoes', () => {
@@ -254,4 +261,99 @@ test('small motion helpers', () => {
   let widest = 0;
   for (let i = 0; i <= 50; i++) widest = Math.max(widest, Math.abs(trailOffset(i / 50, 1, 3)));
   assert.ok(widest > 0.4 && widest <= 1);
+});
+
+test('spiders: two different hunters, a web-builder and a stalker', () => {
+  assert.equal(speciesOfKind('orbweaver'), 'orb-weaver spider');
+  assert.equal(speciesOfKind('jumpspider'), 'jumping spider');
+  /* the orb-weaver takes what flies into silk; the jumping spider what walks or lands */
+  for (const prey of ['mosquito', 'moth', 'housefly']) assert.ok(hunts('orbweaver', prey), `a web catches a ${prey}`);
+  assert.equal(hunts('orbweaver', 'beetle'), false);
+  assert.equal(hunts('orbweaver', 'ant'), false, 'ants do not fly into webs');
+  assert.ok(hunts('jumpspider', 'housefly') && hunts('jumpspider', 'ant'));
+  assert.equal(hunts('jumpspider', 'moth'), false);
+  /* the web is tended day and night; the jumping spider needs daylight to see */
+  assert.equal(hourActivity('orbweaver', NOON), 1);
+  assert.equal(hourActivity('orbweaver', MIDNIGHT), 1);
+  assert.equal(hourActivity('jumpspider', NOON), 1);
+  assert.equal(hourActivity('jumpspider', MIDNIGHT), 0);
+  assert.equal(INSECTS.orbweaver.habitat, 'web');
+  assert.ok(isPrey('bird', 'orbweaver') && isPrey('bird', 'jumpspider'));
+});
+
+test('the dry country at night: tarantula and scorpion', () => {
+  for (const kind of ['tarantula', 'scorpion']) {
+    assert.equal(hourActivity(kind, NOON), 0, `${kind} hides by day`);
+    assert.equal(hourActivity(kind, 0.7), 1);
+    assert.equal(biomeWeight(kind, null), 0, `no ${kind} on the home island`);
+    assert.equal(biomeWeight(kind, 'snow'), 0);
+    assert.ok(biomeWeight(kind, 'desert') > 0);
+    assert.equal(wantedCount(kind, fair(NOON, 'desert')), 0);
+    assert.ok(wantedCount(kind, fair(0.7, 'desert')) >= 1);
+    assert.ok(hunts(kind, 'cricket'));
+  }
+  assert.equal(biomeWeight('scorpion', 'savanna'), 0, 'scorpions keep to the desert');
+  assert.ok(biomeWeight('tarantula', 'savanna') > 0);
+});
+
+test('only what is grabbed fights back, and nothing else does', () => {
+  assert.equal(grabHurts('wasp'), 'sting');
+  assert.equal(grabHurts('scorpion'), 'sting');
+  assert.equal(grabHurts('tarantula'), 'bite');
+  const armed = INSECT_KINDS.filter((k) => grabHurts(k));
+  assert.deepEqual(armed.sort(), ['scorpion', 'tarantula', 'wasp']);
+  assert.equal(grabHurts('orbweaver'), null);
+  assert.equal(grabHurts('mosquito'), null, 'the mosquito only whines');
+  assert.equal(grabHurts('cow'), null);
+  /* nobody is offered one of them as pet food */
+  for (const k of armed) assert.equal(foodOf(k), null);
+});
+
+test('rain brings out the damp-lovers and sends the rest to shelter', () => {
+  assert.deepEqual(DAMP.sort(), ['earthworm', 'pillbug', 'snail']);
+  /* earthworms are underground in dry weather at any hour */
+  for (const t of [NOON, DUSK, MIDNIGHT, DAWN]) {
+    assert.equal(wantedCount('earthworm', fair(t)), 0);
+    assert.equal(shouldShelter('earthworm', fair(t)), true);
+  }
+  assert.equal(wantedCount('earthworm', rainy(NOON)), INSECTS.earthworm.cap);
+  assert.equal(shouldShelter('earthworm', rainy(NOON)), false);
+  /* still out on wet grass after the storm has passed */
+  assert.ok(wantedCount('earthworm', { dayT: NOON, storm: 0, biome: null, wet: 0.6 }) >= 2);
+  /* snails: night and dawn in dry weather, any hour in the wet */
+  assert.equal(wantedCount('snail', fair(NOON)), 0);
+  assert.equal(wantedCount('snail', fair(0.7)), INSECTS.snail.cap);
+  assert.ok(wantedCount('snail', fair(0.02)) >= 1, 'still out at dawn');
+  assert.equal(wantedCount('snail', rainy(NOON)), INSECTS.snail.cap);
+  /* pill bugs are about all day, more of them after dark or in the wet */
+  assert.ok(wantedCount('pillbug', fair(NOON)) >= 1);
+  assert.ok(wantedCount('pillbug', fair(0.7)) > wantedCount('pillbug', fair(NOON)));
+  for (const kind of DAMP) {
+    assert.equal(weatherActivity(kind, 1), 1, `${kind} does not mind rain`);
+    assert.equal(biomeWeight(kind, 'desert'), 0, `no ${kind} in the desert`);
+    assert.ok(isPrey('bird', kind), `birds take a ${kind}`);
+  }
+  /* while the butterflies and bees are gone */
+  assert.equal(wantedCount('butterfly', rainy(NOON)), 0);
+  assert.equal(wantedCount('bee', rainy(NOON)), 0);
+});
+
+test('the ground gets wet fast and dries slowly', () => {
+  let w = 0;
+  for (let i = 0; i < 20; i++) w = wetness(w, 1, 0.5);
+  assert.ok(w >= 0.99, 'ten seconds of heavy rain soaks it');
+  let secs = 0;
+  while (w > 0.12 && secs < 600) { w = wetness(w, 0, 0.5); secs += 0.5; }
+  assert.ok(secs > 60 && secs < 200, `it stays damp for a minute or two after the rain (${secs}s)`);
+  assert.equal(wetness(0, 0, 1), 0);
+  assert.equal(wetness(0.5, 0.1, 0), 0.5);
+  assert.ok(wetness(0.2, 0.05, 1) < 0.2, 'drizzle below the threshold does not wet the ground');
+});
+
+test('houseflies feed half the food web', () => {
+  assert.equal(INSECTS.housefly.habitat, 'carrion');
+  for (const hunter of ['orbweaver', 'jumpspider', 'mantis', 'dragonfly']) assert.ok(hunts(hunter, 'housefly'), `${hunter} eats flies`);
+  for (const pred of ['bird', 'frog', 'lizard', 'human']) assert.ok(isPrey(pred, 'housefly'));
+  assert.equal(hourActivity('housefly', MIDNIGHT), 0);
+  assert.equal(wantedCount('housefly', { dayT: NOON, storm: 0.5, biome: null, wet: 1 }), 0, 'flies sit out the rain');
 });
