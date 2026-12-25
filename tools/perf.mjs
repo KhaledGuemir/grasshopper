@@ -8,7 +8,8 @@
  * Options
  *   --url <url>        game URL (default GAME_URL or http://localhost:3000/)
  *   --seed <n>         world seed (default 4242)
- *   --scenario <list>  comma list of: spawn walk herd village savanna walk2 (default: the first five)
+ *   --scenario <list>  comma list of: spawn walk herd village savanna walk2 (default: the first five;
+ *                      walk2 is the two-minute geometry-leak check)
  *   --gpu              real GPU (Metal on macOS); without it SwiftShader, counts only
  *   --uncapped         disable vsync and the frame-rate limit, so the frame time
  *                      is the true cost of a frame instead of 16.7 ms
@@ -19,6 +20,7 @@
  *   --json <file>      also write the full result as JSON
  *   --query <qs>       extra query string, e.g. "perf=1&q=0"
  *   --shot <dir>       save <dir>/<scenario>.png at the end of each scenario
+ *   --spikes           print the five most expensive frames and what was new in them
  *
  * Scenarios always run in a fresh browser, in god mode, at 1280x800.
  */
@@ -30,7 +32,7 @@ const args = process.argv.slice(2);
 const opt = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '--gpu' || a === '--uncapped') opt[a.slice(2)] = true;
+  if (a === '--gpu' || a === '--uncapped' || a === '--spikes') opt[a.slice(2)] = true;
   else if (a.startsWith('--')) opt[a.slice(2)] = args[++i];
 }
 const CHROME =
@@ -87,23 +89,22 @@ const SCENARIOS = {
       await page.evaluate(`${D}.teleport(-844,1440);${D}.look(-2.5,-.06)`);
     },
   },
-  /* two minutes of sprinting in a wide loop: geometry count must not climb */
+  /* two minutes of sprinting up and down the same 190 m line, three laps.
+     Scenery is uploaded on the first lap; after that the geometry count at
+     each turn must stay level, however many animals came and went. */
   walk2: {
     settle: 2500,
     async run(page, log) {
+      const t0 = Date.now();
       await page.keyboard.down('Shift');
       await page.keyboard.down('w');
-      const t0 = Date.now();
-      let i = 0;
-      while (Date.now() - t0 < 120000) {
-        /* a slow turn: ~1 km lap, well inside the island */
-        await page.evaluate(`${D}.look(${(2.2 + (Date.now() - t0) / 1000 * 0.055).toFixed(3)},-.08)`);
-        await sleep(page, 500);
-        if (++i % 20 === 0) {
-          const r = await page.evaluate(`({g:${D}.render.geometries,c:${D}.render.calls,x:${D}.state.x,z:${D}.state.z,n:${D}.counts})`);
-          log.push({ t: Math.round((Date.now() - t0) / 1000), geometries: r.g, calls: r.c, x: r.x, z: r.z,
-            animals: r.n.cows + r.n.bulls + r.n.hoppers + r.n.pets });
-        }
+      for (let leg = 0; leg < 6; leg++) {
+        await page.evaluate(`${D}.look(${leg % 2 ? (2.2 - Math.PI).toFixed(4) : 2.2},-.08)`);
+        await sleep(page, 20000);
+        const r = await page.evaluate(`({g:${D}.render.geometries,c:${D}.render.calls,x:${D}.state.x,z:${D}.state.z,n:${D}.counts,b:${D}.bake||null})`);
+        log.push({ t: Math.round((Date.now() - t0) / 1000), leg: leg + 1, end: leg % 2 ? 'near' : 'far', geometries: r.g, calls: r.c, x: r.x, z: r.z,
+          animals: r.n.cows + r.n.bulls + r.n.hoppers + r.n.pets, small: r.n.bees + r.n.butterflies + r.n.birds + r.n.ants, persons: r.n.persons,
+          disposed: r.b ? r.b.disposed : null, tracked: r.b ? r.b.tracked : null });
       }
       await page.keyboard.up('w');
       await page.keyboard.up('Shift');
@@ -203,7 +204,8 @@ for (const n of names) {
     `  upd ${u.avg.toFixed(2)}/${u.p95.toFixed(2)}/${u.max.toFixed(1)}  ren ${re.avg.toFixed(2)}/${re.p95.toFixed(2)}/${re.max.toFixed(1)}  oth ${o.avg.toFixed(2)}/${o.max.toFixed(1)}` +
     `  frame ${f.avg.toFixed(2)}/${f.p95.toFixed(2)}/${f.max.toFixed(1)}  n=${r.rec.frames} >25ms:${h.over25} >33ms:${h.over33} >50ms:${h.over50}` +
     `  worst ${JSON.stringify(r.rec.worst)}  cksum ${r.world}  pr ${r.render.pixelRatio}` + (r.errors.length ? '  ERRORS ' + JSON.stringify(r.errors) : ''));
-  if (r.log) for (const l of r.log) console.log('   t=' + l.t + 's geometries=' + l.geometries + ' calls=' + l.calls + ' animals=' + l.animals + ' at ' + l.x + ',' + l.z);
+  if (opt.spikes && r.rec.spikes) console.log('   spikes ' + JSON.stringify(r.rec.spikes));
+  if (r.log) for (const l of r.log) console.log('   t=' + l.t + 's leg ' + l.leg + ' (' + l.end + ' end) geometries=' + l.geometries + ' calls=' + l.calls + ' animals=' + l.animals + ' small=' + l.small + ' persons=' + l.persons + ' disposed=' + l.disposed + ' tracked=' + l.tracked + ' at ' + l.x + ',' + l.z);
   if (r.profile) {
     console.log('   profile: ' + r.profile.totalMs + ' ms sampled');
     for (const row of r.profile.rows) console.log('   ' + String(row.ms).padStart(8) + ' ms ' + String(row.pct).padStart(5) + '%  ' + row.fn);
