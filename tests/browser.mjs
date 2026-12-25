@@ -10,6 +10,8 @@
  *                                     SwiftShader: both tabs then run at the
  *                                     display rate, which is what makes the
  *                                     smoothness section meaningful
+ *   GAME_ALLOW_RELAY=1                accept the HTTP relay fallback instead of
+ *                                     failing when WebRTC does not connect
  *   GAME_RAW_SNAPSHOTS=1              negative control: the guest draws
  *                                     snapshots raw, as it did before
  *                                     interpolation. With GAME_GPU=1 the
@@ -27,6 +29,7 @@ const CHROME =
 const URL = process.env.GAME_URL || 'http://localhost:3000/';
 
 const GPU = process.env.GAME_GPU === '1';
+const ALLOW_RELAY = process.env.GAME_ALLOW_RELAY === '1';
 const RAW = process.env.GAME_RAW_SNAPSHOTS === '1';
 
 function log(...args) {
@@ -173,6 +176,16 @@ async function main() {
    * other too), in the real WebRTC path and without touching the game's code. */
   await context.addInitScript(() => {
     if (typeof RTCDataChannel === 'undefined') return;
+    /* Both tabs run on this machine, so let them meet on loopback: point every
+     * host candidate at 127.0.0.1. Otherwise mDNS names a headless browser
+     * cannot resolve, or a VPN that swallows packets to our own address, push
+     * the pair onto the HTTP relay and WebRTC is never tested. */
+    const setRemote = RTCPeerConnection.prototype.setRemoteDescription;
+    RTCPeerConnection.prototype.setRemoteDescription = function (d) {
+      if (!d || !d.sdp) return setRemote.call(this, d);
+      const sdp = d.sdp.replace(/(a=candidate:\S+ \d+ udp \d+ )\S+( \d+ typ host)/gi, '$1127.0.0.1$2');
+      return setRemote.call(this, { type: d.type, sdp });
+    };
     const send = RTCDataChannel.prototype.send;
     window.__LAGGED__ = 0;
     RTCDataChannel.prototype.send = function (data) {
@@ -357,6 +370,14 @@ async function main() {
     () => window.__GH_NET__?.connected === true && window.__GH_NET__.remoteCount >= 1,
     45000
   );
+
+  const transport = async () => {
+    const d = await host.evaluate(() => window.__GH_NET__.debug.peers[0]);
+    return d && d.relay ? 'relay' : `webrtc (${d && d.pc}, state channel ${d && d.state})`;
+  };
+  const via = await transport();
+  log('transport', via);
+  if (via === 'relay' && !ALLOW_RELAY) throw new Error('the peers fell back to the HTTP relay; WebRTC was not tested');
 
   const hostState = await host.evaluate(() => ({
     role: window.__GH_NET__.role,
@@ -793,7 +814,7 @@ async function main() {
   const lagSnap = await client.evaluate(() => window.__GH_NET__.debug.snap);
   log('delayed packets', JSON.stringify({ host: lagged[0], guest: lagged[1] }), 'snapshots', JSON.stringify(lagSnap));
   /* on the HTTP relay fallback nothing goes through the patched channel */
-  if (!lagSnap || lagged[0] < 10 || lagged[1] < 10) throw new Error('the simulated latency was not in effect');
+  if (via !== 'relay' && (!lagSnap || lagged[0] < 10 || lagged[1] < 10)) throw new Error('the simulated latency was not in effect');
   for (const page of [host, client]) await page.evaluate(() => { window.__LAG__ = null; });
   await sleep(1500);
 
@@ -881,6 +902,7 @@ async function main() {
   await client.bringToFront();
   const reportedAgain = Date.now();
   await waitForNet(host, () => window.__GH_NET__.debug.peers[0]?.reported === true, 30000);
+  log('transport after the rejoin', await transport());
   log('host uses the rejoined guest position again after', Date.now() - reportedAgain, 'ms');
   await walkAndCompare('after the rejoin', [[['w'], 2500], [['d'], 1000]]);
 
