@@ -134,7 +134,7 @@ test('animals are lifted on to the foot, turn at steep ground, stay out of caves
     const a = rng() * 6.283, e = beast(m.x + Math.cos(a) * m.half * 1.4, m.z + Math.sin(a) * m.half * 1.4), p = e.g.position;
     for (let i = 0; i < 1200; i++) { climb.under(e); assert.ok(Math.abs(p.y) < 1e-9); const dx = m.x - p.x, dz = m.z - p.z, l = Math.hypot(dx, dz); p.x += dx / l * 0.1; p.z += dz / l * 0.1; climb.over(e); assert.ok(Math.abs(p.y - land.heightAt(p.x, p.z)) < 1e-9); assert.ok(!e.inCave); }
   }
-  const t = land.massifs[1].tops.find((v) => v.main), e = beast(t.x, t.z); climb.rest(e, 0.4, false); assert.ok(Math.abs(e.g.position.y - t.h) < 1); assert.ok(e.hill);
+  const t = land.massifs[1].tops.find((v) => v.main), e = beast(t.x, t.z); climb.rest(e, 0.4, false); assert.ok(Math.abs(e.g.position.y - t.h) < 1); assert.ok(e.onHill);
   climb.under(e); assert.equal(climb.skip, true); climb.over(e); assert.equal(climb.skip, false); assert.ok(Math.abs(e.g.position.y - t.h) < 1);
   /* thrown off the top it keeps its height until it meets the ground */
   e.knock = 3; let y = e.g.position.y, vy = 6, worst = 0;
