@@ -3,7 +3,7 @@
  *   GAME_URL=http://localhost:3114/ node tests/browser-guests.mjs            all scenarios
  *   GAME_URL=http://localhost:3114/ node tests/browser-guests.mjs ride leave   only these
  *
- * Scenarios: chest eat carry ride attack tornado weapon cheat car stall slope leave
+ * Scenarios: chest eat carry friends ride attack tornado weapon cheat car stall slope leave
  * Each takes well under a minute after the set-up (about 20 s on a GPU).
  *
  *   GAME_GPU=1 / 0       real GPU / SwiftShader (default: GPU on macOS). The
@@ -326,7 +326,7 @@ const SCENARIOS = {
     for (let i = 0; i < 4; i++) {
       await guest.keyboard.press('f');
       await sleep(500);
-      if ((await me(guest)).holding || !/^Ate /.test((await me(guest)).toast)) break;
+      if ((await me(guest)).holding || !/^Ate |in your bag/.test((await me(guest)).toast)) break;
     }
     await until(guest, (i) => window.__GH_NET__.me.holding === i, sheep, 'F lifts the sheep');
     await move(guest, STAGE.x - 4, STAGE.z);
@@ -444,6 +444,88 @@ const SCENARIOS = {
     await press(guest, 'respawn');
     await until(host, () => !window.__GH_NET__.actors[0].dead && window.__GH_NET__.actors[0].hp === 10, null, 'and respawns');
     await checkApart('the guest respawns');
+  },
+
+  /* players pick each other up */
+  async friends() {
+    await stage({ frozen: true, hostX: 2 });
+    const hostId = await guest.evaluate(() => window.__GH_NET__.hostPeer);
+    const free = async (what) => {
+      await until(host, () => { const N = window.__GH_NET__; return !N.me.heldBy && !N.actors[0].heldBy && !N.me.holding && !N.actors[0].holding; }, null, what + ' (host)');
+      await until(guest, () => { const N = window.__GH_NET__; return !N.me.heldBy && !N.actors[0].heldBy && !N.me.holding && !N.actors[0].holding; }, null, what + ' (guest)');
+    };
+    /* the guest lifts the host, with F */
+    await lookAt(guest, STAGE.x + 2, STAGE.z, -0.05);
+    await sleep(300);
+    const prompt = await guest.evaluate(() => document.getElementById('prompt').innerText);
+    check(/F Lift Hanna/.test(prompt), 'the prompt names the friend', prompt);
+    await guest.bringToFront();
+    await guest.keyboard.press('f');
+    await until(guest, (i) => window.__GH_NET__.me.holding === 'player:' + i, hostId, 'the guest holds the host');
+    await until(host, (i) => window.__GH_NET__.me.heldBy === i, guestId, 'and the host knows');
+    /* walks off with it */
+    await host.bringToFront();
+    await guest.evaluate(() => window.__GH_DEBUG__.look(0, -0.1));
+    await guest.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' })));
+    await sleep(1500);
+    await guest.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'w' })));
+    await sleep(500);
+    const [h, g] = [await me(host), await me(guest)];
+    check(Math.hypot(g.x - STAGE.x, g.z - STAGE.z) > 3 && dist(h, g) < 0.8, 'the host goes where the guest walks', { h: [h.x, h.z], g: [g.x, g.z] });
+    const gb = await guest.evaluate((i) => window.__GH_NET__.body(i), hostId);
+    check(gb && gb.in && gb.visible && gb.y > 1, 'the guest has the host in its arms', gb);
+    if (SHOTS) { await shot(host, 'friend-view-from-the-arms'); await shot(guest, 'friend-carrying'); await host.keyboard.press('F3'); await host.bringToFront(); await sleep(500); await shot(host, 'friend-third-person'); await host.keyboard.press('F3'); }
+    check(await host.evaluate(() => { const N = window.__GH_NET__; N.press('punch'); N.press('use'); return true; }), 'the host tries to jump off');
+    await free('the host is on its feet again');
+    await sleep(400);
+    const down = await me(host);
+    check(dist(down, await guest.evaluate(() => window.__GH_NET__.actors[0])) < 0.8, 'in the same place on both screens');
+    check(dist(down, await me(guest)) > 1 && /jumped off/.test(down.toast), 'in front of its carrier, not inside', { d: dist(down, await me(guest)), toast: down.toast });
+    await act(guest, 'lift', 'player:' + hostId);
+    await sleep(400);
+    check(!(await me(guest)).holding, 'and cannot be grabbed again at once');
+
+    /* the host lifts the guest, who drops what it carries */
+    await stage({ frozen: true, hostX: 2 });
+    const sheep = await spawn('sheep', STAGE.x, STAGE.z - 2.2);
+    await act(guest, 'lift', sheep);
+    await until(guest, (i) => window.__GH_NET__.me.holding === i, sheep, 'the guest has a sheep');
+    await act(host, 'lift', 'player:' + guestId);
+    await until(guest, (i) => window.__GH_NET__.me.heldBy === i, hostId, 'the host picks up the guest');
+    await until(host, (i) => !window.__GH_NET__.find('sheep').find((o) => o.id === i).held, sheep, 'the sheep is down');
+    check((await me(host)).holding === 'player:' + guestId && !(await me(guest)).holding, 'one in the other\'s arms');
+    await cmd('punch', { target: hostId, w: -1 });
+    await cmd('lift', { target: sheep });
+    await sleep(400);
+    check(!(await actor()).holding && (await me(host)).hp === 10, 'with its hands tied');
+    await move(host, STAGE.x + 14, STAGE.z);
+    await until(guest, (x) => Math.abs(window.__GH_NET__.me.x - x) < 1, STAGE.x + 14, 'the guest is carried along');
+    await press(host, 'release');
+    await free('put down');
+    await sleep(500 + LAG * 2);
+    const [p, q] = [await me(guest), await actor()];
+    check(dist(p, q) < 0.8 && Math.abs(p.x - STAGE.x - 14) < 3, 'beside the host, on both screens', { p: [p.x, p.z], q: [q.x, q.z] });
+    await guest.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' })));
+    await sleep(900);
+    await guest.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 's' })));
+    await sleep(400 + LAG * 2);
+    const [p2, q2] = [await me(guest), await actor()];
+    check(dist(p, p2) > 2 && dist(p2, q2) < 0.8, 'and walks away by itself', { p2: [p2.x, p2.z], q2: [q2.x, q2.z] });
+
+    /* Space gets out; a bite and death do, too */
+    await stage({ frozen: true, hostX: 2 });
+    await act(host, 'lift', 'player:' + guestId);
+    await until(guest, (i) => window.__GH_NET__.me.heldBy === i, hostId, 'held again');
+    await sleep(700);
+    await guest.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' })), 120); });
+    await free('Space jumps off');
+    await sleep(2700);
+    await stage({ frozen: true, hostX: 2 });
+    await act(host, 'lift', 'player:' + guestId);
+    await until(guest, (i) => window.__GH_NET__.me.heldBy === i, hostId, 'and again');
+    await guest.evaluate(() => window.__GH_NET__.die && window.__GH_NET__.die());
+    if ((await me(guest)).state !== 'dead') await press(host, 'release');
+    await free('nobody is left in anybody\'s arms');
   },
 
   async ride() {

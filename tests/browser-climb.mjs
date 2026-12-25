@@ -129,6 +129,19 @@ try {
   let stop; [walk, seen] = await Promise.all([guest.evaluate((q) => window.follow(q, 9000, { near: 2.7 }), c.pts), host.evaluate(() => window.watch(9500))]);
   stop = await same('in the cave'); check(stop.g.cave && stop.h.cave && stop.h.y < 0.4, 'the host knows the guest is in the cave, not on the slope above'); check(seen.cave > 100 && seen.top < 1.5, 'and draws it on the cave floor');
   if (OUT) { await host.evaluate(() => window.__GH_DEBUG__.teleport(...window.mouth(0, 0, -7))); await host.evaluate((q) => window.follow(q, 8000, { near: 2.7 }), c.pts.slice(0, 2)); await host.evaluate(() => { const r = window.__GH_NET__.remotes[0], p = window.__GH_NET__.player; window.__GH_DEBUG__.look(Math.atan2(-(r.x - p.x), -(r.z - p.z)), 0); }); await sleep(600); await host.screenshot({ path: OUT + 'climb-net-host-sees-cave-guest.png' }); await host.evaluate(() => window.__GH_DEBUG__.teleport(0, 6)); }
+  /* the host comes in, picks the guest up and puts it down against the walls: it stays in the cave */
+  await host.evaluate(() => window.__GH_DEBUG__.teleport(...window.mouth(0, 0, -7)));
+  await host.evaluate((q) => window.follow(q, 9000, { near: 1.6 }), [...c.pts.slice(0, walk.i), [stop.g.x, stop.g.z]]);
+  const gid = await host.evaluate(() => window.__GH_NET__.actors[0].id);
+  for (const turn of [0, 1, 2, 3]) {
+    await host.evaluate((i) => window.__GH_NET__.act('lift', 'player:' + i), gid); await sleep(500);
+    check(await guest.evaluate(() => !!window.__GH_NET__.me.heldBy), 'the host lifts the guest in the cave');
+    await host.evaluate((k) => { window.__GH_DEBUG__.look(k * Math.PI / 2, 0); }, turn); await sleep(150);
+    await host.evaluate(() => window.__GH_NET__.press('release')); await sleep(900);
+    const q = await guest.evaluate(() => { const r = window.__GH_NET__.player; return { x: r.x, y: r.y, z: r.z, depth: window.land().caveDepth(r.x, r.z) }; });
+    check(q.y < 0.5 && q.depth > 0, 'and puts it down on the cave floor', q);
+  }
+  await host.evaluate(() => window.__GH_DEBUG__.teleport(0, 6));
   const left = c.pts.slice(walk.i); walk = await guest.evaluate((q) => window.follow(q, 26000, { near: 2.7 }), left); stop = await same('out of the cave'); check(walk.i === walk.of && !stop.h.cave, 'the guest came out of the other mouth'); check((await peer()).corrections === fix, 'no corrections for the cave');
 
   /* ---- the host climbs, the guest watches ---- */
