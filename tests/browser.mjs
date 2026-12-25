@@ -168,6 +168,22 @@ async function main() {
           ],
     });
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  /* A slow link on demand: window.__LAG__ = {ms, jitter} delays every packet on
+   * the unordered state channel by ms +/- jitter one way (so they overtake each
+   * other too), in the real WebRTC path and without touching the game's code. */
+  await context.addInitScript(() => {
+    if (typeof RTCDataChannel === 'undefined') return;
+    const send = RTCDataChannel.prototype.send;
+    window.__LAGGED__ = 0;
+    RTCDataChannel.prototype.send = function (data) {
+      const lag = window.__LAG__;
+      if (!lag || this.label !== 'state') return send.call(this, data);
+      window.__LAGGED__++;
+      setTimeout(() => {
+        if (this.readyState === 'open') send.call(this, data);
+      }, Math.max(0, lag.ms + (Math.random() * 2 - 1) * lag.jitter));
+    };
+  });
   const host = await context.newPage();
   const client = await context.newPage();
 
@@ -717,52 +733,69 @@ async function main() {
     return { g, h, err: Math.hypot(g.x - h.x, g.z - h.z) };
   };
   await client.bringToFront();
-  /* settle whatever the replay section above left behind */
-  for (let i = 0; i < 60 && (await where()).err > 0.3; i++) await sleep(500);
-  await sleep(500);
-  const hostBefore = await host.evaluate(() => window.__GH_NET__.debug.peers[0]);
-  const walkStart = await where();
-  /* ten seconds of scripted walking: forward, strafe, sprint, sprint-jump, sideways, back */
-  let walkErr = 0;
-  for (const [keys, ms] of [
-    [['w'], 2500],
-    [['w', 'd'], 1500],
-    [['w', 'Shift'], 2500],
-    [['w', 'Shift', 'Space'], 600],
-    [['a'], 1400],
-    [['s'], 1500],
-  ]) {
-    for (const k of keys) await client.keyboard.down(k);
-    const until = Date.now() + ms;
-    while (Date.now() < until) {
-      await sleep(250);
-      walkErr = Math.max(walkErr, (await where()).err);
+  const walkAndCompare = async (label, script) => {
+    /* settle whatever the replay section above left behind */
+    for (let i = 0; i < 60 && (await where()).err > 0.3; i++) await sleep(500);
+    await sleep(500);
+    const hostBefore = await host.evaluate(() => window.__GH_NET__.debug.peers[0]);
+    const walkStart = await where();
+    /* ten seconds of scripted walking: forward, strafe, sprint, sprint-jump, sideways, back */
+    let walkErr = 0;
+    for (const [keys, ms] of script || [
+      [['w'], 2500],
+      [['w', 'd'], 1500],
+      [['w', 'Shift'], 2500],
+      [['w', 'Shift', 'Space'], 600],
+      [['a'], 1400],
+      [['s'], 1500],
+    ]) {
+      for (const k of keys) await client.keyboard.down(k);
+      const until = Date.now() + ms;
+      while (Date.now() < until) {
+        await sleep(250);
+        walkErr = Math.max(walkErr, (await where()).err);
+      }
+      for (const k of keys.slice().reverse()) await client.keyboard.up(k);
     }
-    for (const k of keys.slice().reverse()) await client.keyboard.up(k);
+    await sleep(1500);
+    const walkEnd = await where();
+    const hostAfter = await host.evaluate(() => window.__GH_NET__.debug.peers[0]);
+    const walked = Math.hypot(walkEnd.g.x - walkStart.g.x, walkEnd.g.z - walkStart.g.z);
+    log('guest walk, ' + label, JSON.stringify({
+      walked: +walked.toFixed(2),
+      endError: +walkEnd.err.toFixed(3),
+      maxErrorWhileMoving: +walkErr.toFixed(2),
+      reported: hostAfter.reported,
+      corrections: hostAfter.corrections - hostBefore.corrections,
+      clamps: hostAfter.clamps - hostBefore.clamps,
+      inputInterval: hostAfter.inputInterval,
+      inputJitter: hostAfter.inputJitter,
+    }));
+    if (walked < 2) throw new Error('the guest did not walk');
+    if (!hostAfter.reported) throw new Error('the host is not using the guest-reported position');
+    if (walkEnd.err > 0.5) {
+      throw new Error(`host and guest disagree on the guest position by ${walkEnd.err.toFixed(2)} m after walking (${label})`);
+    }
+    if (hostAfter.clamps !== hostBefore.clamps || hostAfter.corrections !== hostBefore.corrections) {
+      throw new Error(`honest walking was corrected by the host (${label}): ${JSON.stringify(hostAfter)}`);
+    }
+    if (typeof hostAfter.corrections !== 'number') throw new Error('host debug has no correction count');
+    return hostAfter;
+  };
+  await walkAndCompare('clean link');
+  /* the same ten seconds with 150 ms +/- 60 ms added in each direction */
+  for (const page of [host, client]) {
+    await page.evaluate(() => { window.__LAGGED__ = 0; window.__LAG__ = { ms: 150, jitter: 60 }; });
   }
   await sleep(1500);
-  const walkEnd = await where();
-  const hostAfter = await host.evaluate(() => window.__GH_NET__.debug.peers[0]);
-  const walked = Math.hypot(walkEnd.g.x - walkStart.g.x, walkEnd.g.z - walkStart.g.z);
-  log('guest walk', JSON.stringify({
-    walked: +walked.toFixed(2),
-    endError: +walkEnd.err.toFixed(3),
-    maxErrorWhileMoving: +walkErr.toFixed(2),
-    reported: hostAfter.reported,
-    corrections: hostAfter.corrections - hostBefore.corrections,
-    clamps: hostAfter.clamps - hostBefore.clamps,
-    inputInterval: hostAfter.inputInterval,
-    inputJitter: hostAfter.inputJitter,
-  }));
-  if (walked < 2) throw new Error('the guest did not walk');
-  if (!hostAfter.reported) throw new Error('the host is not using the guest-reported position');
-  if (walkEnd.err > 0.5) {
-    throw new Error(`host and guest disagree on the guest position by ${walkEnd.err.toFixed(2)} m after walking`);
-  }
-  if (hostAfter.clamps !== hostBefore.clamps || hostAfter.corrections !== hostBefore.corrections) {
-    throw new Error(`honest walking was corrected by the host: ${JSON.stringify(hostAfter)}`);
-  }
-  if (typeof hostAfter.corrections !== 'number') throw new Error('host debug has no correction count');
+  const hostAfter = await walkAndCompare('150 ms latency with jitter');
+  const lagged = await Promise.all([host, client].map((page) => page.evaluate(() => window.__LAGGED__)));
+  const lagSnap = await client.evaluate(() => window.__GH_NET__.debug.snap);
+  log('delayed packets', JSON.stringify({ host: lagged[0], guest: lagged[1] }), 'snapshots', JSON.stringify(lagSnap));
+  /* on the HTTP relay fallback nothing goes through the patched channel */
+  if (!lagSnap || lagged[0] < 10 || lagged[1] < 10) throw new Error('the simulated latency was not in effect');
+  for (const page of [host, client]) await page.evaluate(() => { window.__LAG__ = null; });
+  await sleep(1500);
 
   /* a teleport hack: the guest claims to be 60 m away. The host must not follow. */
   log('checking that a teleport hack is clamped');
@@ -843,6 +876,13 @@ async function main() {
   await host.bringToFront();
   await waitForNet(host, () => window.__GH_NET__?.remoteCount >= 1, 30000);
   log('client rejoined');
+  /* A reload restarts the guest's input numbering and its clock. The host must
+   * take the new positions right away, not wait for the old numbers to pass. */
+  await client.bringToFront();
+  const reportedAgain = Date.now();
+  await waitForNet(host, () => window.__GH_NET__.debug.peers[0]?.reported === true, 30000);
+  log('host uses the rejoined guest position again after', Date.now() - reportedAgain, 'ms');
+  await walkAndCompare('after the rejoin', [[['w'], 2500], [['d'], 1000]]);
 
   log('leaving the room from the client and checking peer cleanup');
   await client.bringToFront();

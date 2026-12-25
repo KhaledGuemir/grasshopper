@@ -274,6 +274,29 @@ test('an allowance is for one report and one place only', () => {
   assert.equal(m3.report(2000, 9.5, 0, 5.8), MOVE.CLAMP);
 });
 
+test('flipping the riding flag on every message is not a speed hack', () => {
+  const mc = createMoveCheck();
+  mc.report(0, 0, 0, 5.8);
+  let t = 0, x = 0;
+  for (let i = 0; i < 200; i++) { /* ten seconds of mount / step off / mount ... */
+    t += 50;
+    x += 6;
+    mc.claim(i % 2 ? 3 : 6.5, t);
+    mc.report(t, x, 0, 14);
+  }
+  /* riding speed plus a handful of rationed jumps, not 6 m per message (1200 m) */
+  const claims = ENVELOPE.claims + 10 / ENVELOPE.claimEvery;
+  assert.ok(mc.x < 14 * ENVELOPE.tolerance * 10 + claims * 6.5 + 14 * ENVELOPE.burst + ENVELOPE.slack, `reached ${mc.x}`);
+  /* somebody who changes their mind twice in a second is still believed */
+  const honest = createMoveCheck();
+  honest.report(0, 0, 0, 5.8);
+  assert.equal(honest.claim(6.5, 5000), true);
+  honest.report(5000, 5, 0, 14);
+  assert.equal(honest.claim(3, 5400), true);
+  assert.equal(honest.claim(6.5, 5500), false);
+  assert.equal(honest.claim(6.5, 7000), true);
+});
+
 test('a proxy the host pushed out of a wall is judged from where the host put it', () => {
   const mc = createMoveCheck();
   mc.report(0, 0, 0, 5.8);
