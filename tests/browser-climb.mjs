@@ -73,7 +73,16 @@ try {
   check((await sum(host)) === (await sum(guest)), 'both built the same mountains and caves');
   for (const p of [host, guest]) await p.evaluate(() => { window.__GH_DEBUG__.god(true); window.__GH_DEBUG__.setDay(0.2); });
   const self = await guest.evaluate(() => window.__GH_NET__.self);
-  const send = async (page, xz) => { if (page === guest) await host.evaluate((id) => window.__GH_NET__.allowJump(id, 3000), self); await page.evaluate((q) => window.__GH_DEBUG__.teleport(q[0], q[1]), xz); await sleep(1200); };
+  const send = async (page, xz) => {
+    await page.evaluate((q) => window.__GH_DEBUG__.teleport(q[0], q[1]), xz);
+    /* a permitted jump covers one position report: grant it after the move, or an
+       ordinary report on its way uses it up and the host walks the guest there */
+    if (page === guest) for (let i = 0; i < 20; i++) {
+      await host.evaluate((id) => window.__GH_NET__.allowJump(id, 3000), self); await sleep(200);
+      const at = await host.evaluate(() => window.__GH_NET__.remotes[0]); if (Math.hypot(at.x - xz[0], at.z - xz[1]) < 12) break;
+    }
+    await sleep(1200);
+  };
   const same = async (what) => {
     /* wait until the guest has come to rest: somebody still sliding is two places in two tabs */
     await guest.evaluate(() => new Promise((res) => { const N = window.__GH_NET__, t0 = performance.now(); let l = N.player, still = 0; const f = () => { const p = N.player; still = Math.abs(p.x - l.x) + Math.abs(p.y - l.y) + Math.abs(p.z - l.z) < 0.002 ? still + 1 : 0; l = p; if (still > 20 || performance.now() - t0 > 20000) res(); else requestAnimationFrame(f); }; f(); }));

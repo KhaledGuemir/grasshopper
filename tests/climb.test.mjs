@@ -167,3 +167,28 @@ test('the host tells the cave from the slope above it, and does not believe a wa
   const p = world(m, 5, 0), b = { x: p[0], z: p[1], gy: 0, inCave: false }; assert.equal(climb.judge(b, 0.05, false), false); assert.equal(b.inCave, true);
   Object.assign(b, { x: 0, z: 0 }); assert.equal(climb.judge(b, 0, false), false); assert.deepEqual([b.gy, b.inCave], [0, false]);
 });
+
+/* some worlds have hollows with walls all round, too steep to walk up */
+const HOLLOWS = [[3, -569.4, 417], [7, -616.3, 391.8], [11, 204.4, -651.4], [99, -392.7, -480.9], [1, 129.3, -603.5]];
+test('a player who ends up in a hollow with steep sides all round can scramble out, but not up a mountain', () => {
+  for (const [seed, x, z] of HOLLOWS) {
+    const ms = plan(seed), other = createMountains(seed, ms); climb.setLand(other, ms);
+    try {
+      assert.ok(climb.penned(x, z, true), `seed ${seed}: this is a hollow`);
+      let out = 0;
+      for (let k = 0; k < 8; k++) {
+        const b = walker(x, z), a = (k * Math.PI) / 4, y = b.gy; let most = 0, run = 0;
+        for (let i = 0; i < 2400; i++) { b.go(b.x + Math.cos(a), b.z + Math.sin(a)); run = b.scramble ? run + b.moved : 0; most = Math.max(most, run); if (!b.scramble && !b.sliding && Math.hypot(b.x - x, b.z - z) > 9 && !climb.penned(b.x, b.z)) { out++; break; } }
+        assert.ok(most < 30, `seed ${seed}: scrambled ${most} m in one go`); assert.ok(Number.isFinite(y + b.gy));
+      }
+      assert.ok(out >= 3, `seed ${seed}: only ${out} of 8 headings lead out`);
+    } finally { climb.setLand(land, mounts); }
+  }
+});
+
+test('the foot of a cliff, a ledge and a trail are not hollows', () => {
+  for (const m of land.massifs) {
+    for (const r of m.routes) for (let i = 0; i < r.length; i += 5) assert.ok(!climb.penned(r[i][0], r[i][1]));
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.283; let d = m.half * 1.4; while (d > 0 && land.heightAt(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d) < 0.5) d -= 1; assert.ok(!climb.penned(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d)); }
+  }
+});
