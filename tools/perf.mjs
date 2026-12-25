@@ -28,7 +28,7 @@
  * For a before/after pair on the same machine at the same moment, run it
  * twice: once as is, once with every optimisation switched off through the
  * game's ?perfoff= flag, e.g.
- *   --url "http://localhost:3105/?perfoff=bake,static,inst,matrix,grid,lod,warm,spawn,shadow,slice,pace,quality,compile"
+ *   --url "http://localhost:3105/?perfoff=bake,static,inst,matrix,grid,lod,warm,spawn,shadow,slice,quality,compile"
  * Note that the "calls" three.js reports cover the main pass only; the shadow
  * pass draws on top of that.
  */
