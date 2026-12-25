@@ -933,10 +933,12 @@ const SCENARIOS = {
       await lies('sheep', sheep, 'a sheep stands');
       await act(guest, 'lift', sheep);
       await until(guest, (i) => window.__GH_NET__.me.holding === i, sheep, 'the guest lifts it');
-      const arms = await until(host, (i) => {
+      await until(host, (i) => window.__GH_NET__.find('sheep').find((o) => o.id === i).holder, sheep, 'the host sees it lifted');
+      await sleep(150); /* it is put into the arms by the next frame */
+      const arms = await host.evaluate((i) => {
         const N = window.__GH_NET__, e = N.find('sheep').find((o) => o.id === i), a = N.actors[0];
-        return e.holder && { d: Math.hypot(e.x - a.avatar.x, e.z - a.avatar.z), up: e.y - a.avatar.y };
-      }, sheep, 'the host sees it lifted');
+        return { d: Math.hypot(e.x - a.avatar.x, e.z - a.avatar.z), up: e.y - a.avatar.y };
+      }, sheep);
       check(arms.d < 2 && arms.up > 0.5 && arms.up < 3, 'over the head of its carrier', arms);
       if (SHOTS) {
         await lookAt(host, T.o.x, T.o.z, Math.atan2(T.o.y - T.back.y, 7));
