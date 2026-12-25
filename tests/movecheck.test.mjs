@@ -306,3 +306,35 @@ test('a proxy the host pushed out of a wall is judged from where the host put it
   assert.equal(mc.report(100, 0.8, 0.4, 5.8), MOVE.ACCEPT);
   assert.equal(mc.clamps, 0);
 });
+
+test('a push lets one flight through, spread over many reports, and nothing after it', () => {
+  const walk = speedLimit({});
+  const mc = createMoveCheck();
+  let t = 0, x = 0;
+  mc.report(t, 0, 0, walk);
+  mc.push(26, t, 3000);
+  /* 25 m in 1.4 s: three times faster than walking */
+  for (let i = 0; i < 28; i++) assert.equal(mc.report((t += 50), (x += 25 / 28), 0, walk), MOVE.ACCEPT);
+  assert.equal(mc.clamps, 0);
+  /* the push is spent or over: the same speed is a cheat again */
+  t += 3000;
+  mc.report(t, x, 0, walk);
+  for (let i = 0; i < 40; i++) mc.report((t += 50), (x += 25 / 28), 0, walk);
+  assert.ok(mc.clamps > 10, `${mc.clamps} clamps`);
+});
+
+test('without a push the same flight is clamped, and pushes do not add up', () => {
+  const walk = speedLimit({});
+  const a = createMoveCheck();
+  a.report(0, 0, 0, walk);
+  assert.equal(a.report(50, 20, 0, walk), MOVE.CLAMP);
+  const b = createMoveCheck();
+  b.report(0, 0, 0, walk);
+  for (let i = 0; i < 5; i++) b.push(10, 0, 1000);
+  assert.equal(b.report(50, 40, 0, walk), MOVE.CLAMP);
+});
+
+test('a tornado is faster than legs, and only a tornado', () => {
+  assert.equal(speedLimit({ tornado: true }), ENVELOPE.tornado);
+  assert.ok(ENVELOPE.tornado > Math.hypot(15, 7) + 5.5 * 0.9);
+});
