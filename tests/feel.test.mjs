@@ -8,6 +8,7 @@ import { createCameraFeel } from '../lib/fx/camera-feel.js';
 import { createFoley } from '../lib/fx/foley.js';
 import { createAmbience } from '../lib/fx/ambience.js';
 import { createHudFeel } from '../lib/fx/hud-feel.js';
+import { pauseAudioWhenHidden } from '../lib/fx/audio-visibility.js';
 
 /* ---- a counting stand-in for WebAudio ---- */
 function fakeAudio() {
@@ -291,6 +292,55 @@ test('camera feel: sprint FOV, landing dip, kicks and shake all return to rest',
   let m = 0;
   for (let i = 0; i < 60; i++) { calm.update(1 / 60, viewState({})); m = Math.min(m, calm.dip); }
   assert.ok(m > hard * 0.8);
+});
+
+test('camera feel: automatic fire keeps the view on the aim line', () => {
+  const burst = (rate, power, secs) => {
+    const camera = fakeCamera();
+    const cam = createCameraFeel({ camera, baseFov: 70 });
+    for (let i = 0; i < 30; i++) cam.update(1 / 60, viewState({}));
+    let cool = 0, sum = 0, n = 0, peak = 0, trauma = 0, gun = 0;
+    for (let i = 0; i < secs * 60; i++) {
+      cool -= 1 / 60;
+      if (cool <= 0) { cam.recoil(power); cool = rate; }
+      cam.update(1 / 60, viewState({}));
+      cam.applyFirst(0, 1.7, 0, 0, 0, 0);
+      const off = Math.hypot(camera.rotation.x, camera.rotation.y) * 180 / Math.PI;
+      sum += off; n++;
+      peak = Math.max(peak, off);
+      trauma = Math.max(trauma, cam.trauma);
+      gun = Math.max(gun, cam.gunKick);
+    }
+    return { mean: sum / n, peak, trauma, gun };
+  };
+  for (const [rate, power] of [[0.055, 0.86], [0.062, 1.05]]) {
+    const r = burst(rate, power, 3);
+    assert.ok(r.mean < 0.4 && r.peak < 1 && r.trauma < 0.2, JSON.stringify(r));
+    assert.ok(r.gun > 0.5, 'the gun itself still kicks');
+  }
+  /* a single shot is as strong as ever */
+  const one = burst(9, 0.55, 1);
+  assert.ok(one.peak > 0.45 && one.peak < 0.9, 'pistol ' + one.peak);
+});
+
+test('audio: suspended while the page is hidden, back when it shows, mute untouched', () => {
+  const listeners = {};
+  const doc = { hidden: false, addEventListener: (k, f) => (listeners[k] = f), removeEventListener: (k) => delete listeners[k] };
+  let AC = null;
+  const stop = pauseAudioWhenHidden(doc, () => AC);
+  const flip = (h) => { doc.hidden = h; listeners.visibilitychange(); };
+  flip(true); /* nothing to suspend before the first input */
+  flip(false);
+  const calls = [];
+  AC = { state: 'running', suspend() { calls.push('suspend'); this.state = 'suspended'; return Promise.reject(new Error('ignored')); }, resume() { calls.push('resume'); this.state = 'running'; throw new Error('ignored'); } };
+  flip(true);
+  flip(false);
+  assert.deepEqual(calls, ['suspend', 'resume']);
+  AC.state = 'closed';
+  flip(true);
+  assert.equal(calls.length, 2);
+  stop();
+  assert.equal(listeners.visibilitychange, undefined);
 });
 
 test('camera feel: third-person arm and car chase trail, then catch up', () => {
