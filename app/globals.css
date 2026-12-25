@@ -179,23 +179,6 @@ kbd{font-family:var(--body);font-weight:800;background:#fff;border:2px solid var
 .invitePlayer{font-size:12px;font-weight:800;background:var(--paper);border:2px solid var(--ink);border-radius:999px;padding:3px 9px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .invitePlayer.host{background:#fff;color:var(--barn)}
 
-/* Gender / skin picker */
-.genderPick{margin:0 0 20px}
-.genderQ{font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:12px;margin:0 0 9px}
-.genderRow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.genderBtn{display:grid;justify-items:center;gap:5px;background:#fff;color:var(--ink);font-family:var(--body);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);padding:9px 4px 8px;cursor:pointer}
-.genderBtn:hover{background:#fffdf3}
-.genderBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-.genderBtn.on{background:var(--hay)}
-.genderBtn:focus-visible{outline:3px solid var(--barn);outline-offset:2px}
-.gFace{width:38px;height:38px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-family:var(--display);font-size:22px;line-height:1}
-.genderBtn[data-gender="unknown"] .gFace{background:#b9b6c4;color:#2c2340}
-.genderBtn[data-gender="female"] .gFace{background:#f2c7a5;color:#b64b74}
-.genderBtn[data-gender="male"] .gFace{background:#e9b98e;color:#2f5639}
-.gTag{font-size:14px;font-weight:800;line-height:1}
-.gSub{font-size:11px;font-weight:700;opacity:.65;line-height:1}
-
-/* Avatar colour, hair and hat picker */
 .avatarPick{margin:0 0 18px}
 .avatarToggle{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;padding:9px 16px}
 .avatarChev{font-size:13px;line-height:1;transition:transform .15s}
@@ -227,6 +210,7 @@ kbd{font-family:var(--body);font-weight:800;background:#fff;border:2px solid var
 /* Admin unlock + guns */
 #adminBtn{font-family:var(--display);font-size:15px;letter-spacing:.06em;background:var(--barn);color:var(--paper);border-color:var(--ink);cursor:pointer;pointer-events:auto;padding:5px 13px;min-height:34px}
 #adminBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+#ammoPill{pointer-events:auto;cursor:pointer}
 #ammoPill b{min-width:2ch;text-align:center}
 #ammoPill.low b{color:var(--barn)}
 #flyPill{background:var(--leaf);color:#fff}

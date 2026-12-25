@@ -8,14 +8,14 @@ import { createCarCabin } from '../lib/world/carcabin.js';
 
 const kit = createMeshKit(THREE);
 const std = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color }, o));
-const body = createPlayerBody({ THREE, kit, std, qPatternTex: new THREE.Texture(), qBadgeMat: std(0) });
+const body = createPlayerBody({ THREE, kit, std });
 const cabin = createCarCabin({ THREE, kit });
 const SCALE = 0.94;
 const WATER = 0.035;
 
 function avatar(hat) {
   const g = body.build();
-  body.setLook(g, { key: 'male', scale: SCALE, skin: 1, hair: 1, eye: 1, shirt: 1, pants: 1, hairStyle: 'short', hat: hat || 'none' });
+  body.setLook(g, { scale: SCALE, skin: 1, hair: 1, eye: 1, shirt: 1, pants: 1, hairStyle: 'short', hat: hat || 'none' });
   return g;
 }
 /* hold a pose until every layer has eased in */

@@ -200,7 +200,6 @@ async function setup() {
   const room = await host.evaluate(() => window.__GH_NET__.room);
   guest = await open('guest');
   await guest.evaluate((code) => {
-    document.querySelector('.genderBtn[data-gender="male"]')?.click();
     const set = (id, v) => {
       const el = document.getElementById(id);
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);

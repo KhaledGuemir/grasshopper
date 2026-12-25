@@ -225,17 +225,16 @@ async function main() {
   log('opening host page');
   await host.goto(URL, { waitUntil: 'domcontentloaded' });
   await host.waitForSelector('#menu:not([hidden])', { timeout: 60000 });
-  await host.click('.genderBtn[data-gender="female"]');
-  const pickedGender = await host.evaluate(() => ({
-    pressed: document.querySelector('.genderBtn[data-gender="female"]')?.getAttribute('aria-pressed'),
-    stored: localStorage.getItem('grasshopperGender'),
-    deathMenu: !!document.getElementById('deathMenu'),
-  }));
-  log('avatar picker', JSON.stringify(pickedGender));
-  if (pickedGender.pressed !== 'true' || pickedGender.stored !== 'female') {
-    throw new Error('avatar picker did not persist the selection');
-  }
-  if (!pickedGender.deathMenu) throw new Error('respawn menu is missing');
+  const setShirt = (p, hex) => p.evaluate((v) => {
+    const el = document.getElementById('avShirt');
+    el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+    return { stored: localStorage.getItem('grasshopperLook') || '', deathMenu: !!document.getElementById('deathMenu'), gender: document.querySelectorAll('.genderBtn').length };
+  }, hex);
+  const picked = await setShirt(host, '#c02040');
+  log('avatar picker', JSON.stringify(picked));
+  if (!picked.stored.includes('#c02040')) throw new Error('avatar picker did not persist the shirt colour');
+  if (picked.gender) throw new Error('the gender question is still in the menu');
+  if (!picked.deathMenu) throw new Error('respawn menu is missing');
   await host.fill('#mpName', 'HostTest');
   log('creating room');
   await Promise.all([
@@ -256,10 +255,9 @@ async function main() {
   const third = await host.evaluate(() => ({
     thirdPerson: window.__GH_NET__.thirdPerson,
     avatarVisible: window.__GH_NET__.avatarVisible,
-    gender: window.__GH_NET__.gender,
   }));
   log('third person', JSON.stringify(third));
-  if (!third.avatarVisible || third.gender !== 'female') throw new Error('third-person avatar not visible');
+  if (!third.avatarVisible) throw new Error('third-person avatar not visible');
   await host.keyboard.press('F3');
   await host.waitForFunction(() => window.__GH_NET__?.thirdPerson === false, null, { timeout: 10000 });
 
@@ -297,18 +295,9 @@ async function main() {
   await client.waitForSelector('#menu:not([hidden])', { timeout: 60000 });
   await client.waitForSelector('#mpName', { state: 'visible', timeout: 60000 });
   await client.bringToFront();
-  /* give the guest a different avatar so gender sync can be verified */
-  await client.evaluate(() => document.querySelector('.genderBtn[data-gender="male"]')?.click());
-  await client.waitForTimeout(150);
-  const guestPicked = await client.evaluate(() => ({
-    pressed: document.querySelector('.genderBtn[data-gender="male"]')?.getAttribute('aria-pressed'),
-    stored: localStorage.getItem('grasshopperGender'),
-    gender: window.__GH_NET__?.gender,
-  }));
-  log('client avatar picker', JSON.stringify(guestPicked));
-  if (guestPicked.pressed !== 'true' || guestPicked.stored !== 'male' || guestPicked.gender !== 'male') {
-    throw new Error('client avatar picker did not persist the male selection');
-  }
+  /* give the guest a different shirt so the look sync can be verified */
+  const guestPicked = await setShirt(client, '#2040c0');
+  if (!guestPicked.stored.includes('#2040c0')) throw new Error('client avatar picker did not persist the shirt colour');
   /* React controlled inputs: set the native value then dispatch input so the
    * component state updates. This avoids actionability flakiness in a second
    * software-rendered WebGL tab. */
@@ -493,31 +482,13 @@ async function main() {
     }
   }
 
-  /* each player's chosen gender must be what the other device sees */
-  await host.bringToFront();
-  await host.waitForFunction(
-    () => window.__GH_NET__?.remotes[0]?.g === 'male' &&
-      window.__GH_NET__.remotes[0]?.avatarGender === 'male',
-    null,
-    { timeout: 20000 }
-  );
-  await client.bringToFront();
-  await client.waitForFunction(
-    () => window.__GH_NET__?.remotes[0]?.g === 'female' &&
-      window.__GH_NET__.remotes[0]?.avatarGender === 'female',
-    null,
-    { timeout: 20000 }
-  );
-  await host.bringToFront();
-  const hostSeesGuest = await host.evaluate(() => window.__GH_NET__.remotes[0]);
-  const guestSeesHost = await client.evaluate(() => window.__GH_NET__.remotes[0]);
-  log('gender sync host sees', JSON.stringify(hostSeesGuest), 'client sees', JSON.stringify(guestSeesHost));
-  if (hostSeesGuest.g !== 'male' || hostSeesGuest.avatarGender !== 'male') {
-    throw new Error(`host does not see the guest as male: ${JSON.stringify(hostSeesGuest)}`);
+  /* each player's chosen colours must be what the other device sees */
+  for (const [page, hex] of [[host, '#2040c0'], [client, '#c02040']]) {
+    await page.bringToFront();
+    await page.waitForFunction((v) => window.__GH_NET__?.remotes[0]?.look?.includes(v), hex, { timeout: 20000 });
   }
-  if (guestSeesHost.g !== 'female' || guestSeesHost.avatarGender !== 'female') {
-    throw new Error(`client does not see the host as female: ${JSON.stringify(guestSeesHost)}`);
-  }
+  await host.bringToFront();
+  log('avatar looks synced both ways');
 
   /* the host owns the day/night clock */
   const firstDay = await Promise.all([

@@ -14,7 +14,7 @@ long-lived game server
 - [x] WebRTC host/client transport with `ctrl` and `state` data channels.
 - [x] Lobby UI, room codes, session persistence, auto-connect after reload.
 - [x] Remote player avatars, input relay, host simulation, player snapshots.
-- [x] Each player's chosen gender and avatar materials are visible to every device.
+- [x] Each player's avatar look is visible to every device.
 - [x] Remote walk/jump/carry/ride animation, driven by host snapshot speed and pose state.
 - [x] Host-authoritative day/night time shared in snapshots.
 - [x] Entity IDs and host snapshots for cows, bulls, hoppers, pets, people, props, meat, chests.

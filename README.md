@@ -20,7 +20,8 @@ wolves come out.
   your hand instead of floating in front of the camera (progress toward all 28).
 - **Mount & ride** the beasts, and travel tower floors.
 - **Day / night cycle** (a full day ≈ 300s) with night wolves.
-- **Stormy days** — storm fronts turn the sky slate gray, bring rain, lightning
+- **Stormy days** (rare: none in the first ten minutes, then one every 20–35) —
+  storm fronts turn the sky slate gray, bring rain, lightning
   and rolling thunder, and are the only weather in which natural tornadoes form —
   and even then only rarely (most storms pass without one).
 - **Survival** — 10 hearts with a health bar, a hunger bar that drains over time,
@@ -213,7 +214,8 @@ No paid service or payment method is required for the default setup.
 | **F** | Interact: lift & carry, mount, feed, eat fruit or dropped meat even with a gun drawn, open a chest, dismount, or get in/out of a city car |
 | **G** | Descend a tower floor (or mount a target while in admin) |
 | **1 – 8** | Select weapon (pistol / shotgun / rifle / AK-47 / Big Game Rifle / Frostbite Rifle / Sandstorm LMG / Pni's Bane RPG) |
-| **V** | Cycle through the guns you own |
+| **V** | Next weapon: each gun you own, then your sword, then empty hands (on a phone, tap the weapon label) |
+| **X** or **0** | Empty hands — puts away the gun, sword and rod |
 | **Q** | Cycle through the swords you own |
 | **P** | Open the admin panel |
 | **B** | Toggle admin fly mode |
