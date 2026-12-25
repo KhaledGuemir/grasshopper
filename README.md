@@ -212,6 +212,7 @@ No paid service or payment method is required for the default setup.
 | **Enter / Space** | Respawn after collapsing |
 | **E** | Punch — or shoot when a gun is armed (punching a hunter provokes him); honk while driving a car |
 | **F** | Interact: lift & carry, mount, feed, eat fruit or dropped meat even with a gun drawn, open a chest, dismount, or get in/out of a city car |
+| **T** | Talk to the person in front of you (F picks them up) |
 | **G** | Descend a tower floor (or mount a target while in admin) |
 | **1 – 8** | Select weapon (pistol / shotgun / rifle / AK-47 / Big Game Rifle / Frostbite Rifle / Sandstorm LMG / Pni's Bane RPG) |
 | **V** | Next weapon: each gun you own, then your sword, then empty hands (on a phone, tap the weapon label) |
