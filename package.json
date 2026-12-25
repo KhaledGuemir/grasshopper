@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --no-warnings --experimental-loader ./tools/esm-loader.mjs --test tests/world.test.mjs tests/cars.test.mjs tests/protocol.test.mjs tests/relay.test.mjs tests/api.test.mjs tests/store.test.mjs tests/security.test.mjs tests/fx.test.mjs tests/creatures.test.mjs tests/insects.test.mjs tests/interp.test.mjs tests/movecheck.test.mjs tests/backpressure.test.mjs",
+    "test": "node --no-warnings --experimental-loader ./tools/esm-loader.mjs --test tests/world.test.mjs tests/cars.test.mjs tests/protocol.test.mjs tests/relay.test.mjs tests/api.test.mjs tests/store.test.mjs tests/security.test.mjs tests/fx.test.mjs tests/creatures.test.mjs tests/insects.test.mjs tests/interp.test.mjs tests/movecheck.test.mjs tests/backpressure.test.mjs tests/locomotion.test.mjs tests/feel.test.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {
