@@ -191,6 +191,24 @@ test('coyote time never gives a second jump or cancels a fling', () => {
   assert.ok(b2.jv > 13);
 });
 
+test('a fling is just as high after a tapped jump as from standing', () => {
+  const fling = (tapped) => {
+    const m = createMover();
+    const b = body();
+    run(m, b, input({}), land, 0.1, 60);
+    if (tapped) run(m, b, (t) => input({ jump: t < 0.05 }), land, 0.2, 60);
+    assert.equal(b.jy > 0, tapped);
+    b.jy = 0.01;
+    b.jv = 14;
+    let apex = 0;
+    /* the game passes ctl .25 while the player is flung */
+    run(m, b, input({}), { ...land, ctl: 0.25 }, 1.2, 60, (mm, bb) => (apex = Math.max(apex, bb.jy)));
+    return apex;
+  };
+  assert.ok(fling(false) > 4.8);
+  assert.ok(Math.abs(fling(true) - fling(false)) < 1e-9);
+});
+
 test('jump buffering: a press shortly before landing jumps on touchdown', () => {
   const pressBefore = (lead) => {
     const m = createMover();
