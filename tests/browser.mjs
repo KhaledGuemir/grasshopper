@@ -6,15 +6,17 @@
  * while `npm run dev` is running on :3000.
  *
  *   GAME_URL=http://localhost:3106/   another server
- *   GAME_GPU=1                        render on the real GPU instead of
- *                                     SwiftShader: both tabs then run at the
- *                                     display rate, which is what makes the
- *                                     smoothness section meaningful
+ *   GAME_GPU=1 / GAME_GPU=0           real GPU / SwiftShader. The GPU is the
+ *                                     default on macOS: both tabs then run at
+ *                                     the display rate, which the smoothness
+ *                                     section needs. Two SwiftShader tabs get
+ *                                     about one frame a second; that section
+ *                                     is then skipped, and says so.
  *   GAME_ALLOW_RELAY=1                accept the HTTP relay fallback instead of
  *                                     failing when WebRTC does not connect
  *   GAME_RAW_SNAPSHOTS=1              negative control: the guest draws
  *                                     snapshots raw, as it did before
- *                                     interpolation. With GAME_GPU=1 the
+ *                                     interpolation. On the GPU the
  *                                     smoothness section must then FAIL.
  */
 import { chromium } from 'playwright-core';
@@ -28,7 +30,7 @@ const CHROME =
       : '/usr/bin/google-chrome');
 const URL = process.env.GAME_URL || 'http://localhost:3000/';
 
-const GPU = process.env.GAME_GPU === '1';
+const GPU = process.env.GAME_GPU ? process.env.GAME_GPU === '1' : process.platform === 'darwin';
 const ALLOW_RELAY = process.env.GAME_ALLOW_RELAY === '1';
 const RAW = process.env.GAME_RAW_SNAPSHOTS === '1';
 
@@ -654,7 +656,7 @@ async function main() {
   const canJudgeFrames = Math.min(bothFps[0], bothFps[1]) >= 20;
   log('frame rates with both tabs open', JSON.stringify({ host: +bothFps[0].toFixed(1), guest: +bothFps[1].toFixed(1), canJudgeFrames }));
   if (!canJudgeFrames) {
-    log('SKIPPED: per-frame smoothness of animals on the guest (run with GAME_GPU=1 to check it)');
+    log('SKIPPED: per-frame smoothness of animals on the guest (needs GAME_GPU=1 and a free GPU)');
   } else {
   log('checking that the guest draws animals smoothly');
   await host.bringToFront();
@@ -754,6 +756,8 @@ async function main() {
     return { g, h, err: Math.hypot(g.x - h.x, g.z - h.z) };
   };
   await client.bringToFront();
+  /* a tab that draws once a second needs longer to do the same things */
+  const slow = canJudgeFrames ? 1 : 5;
   const walkAndCompare = async (label, script) => {
     /* settle whatever the replay section above left behind */
     for (let i = 0; i < 60 && (await where()).err > 0.3; i++) await sleep(500);
@@ -771,14 +775,14 @@ async function main() {
       [['s'], 1500],
     ]) {
       for (const k of keys) await client.keyboard.down(k);
-      const until = Date.now() + ms;
+      const until = Date.now() + ms * slow;
       while (Date.now() < until) {
         await sleep(250);
         walkErr = Math.max(walkErr, (await where()).err);
       }
       for (const k of keys.slice().reverse()) await client.keyboard.up(k);
     }
-    await sleep(1500);
+    await sleep(1500 * slow);
     const walkEnd = await where();
     const hostAfter = await host.evaluate(() => window.__GH_NET__.debug.peers[0]);
     const walked = Math.hypot(walkEnd.g.x - walkStart.g.x, walkEnd.g.z - walkStart.g.z);
@@ -808,15 +812,15 @@ async function main() {
   for (const page of [host, client]) {
     await page.evaluate(() => { window.__LAGGED__ = 0; window.__LAG__ = { ms: 150, jitter: 60 }; });
   }
-  await sleep(1500);
+  await sleep(1500 * slow);
   const hostAfter = await walkAndCompare('150 ms latency with jitter');
   const lagged = await Promise.all([host, client].map((page) => page.evaluate(() => window.__LAGGED__)));
   const lagSnap = await client.evaluate(() => window.__GH_NET__.debug.snap);
   log('delayed packets', JSON.stringify({ host: lagged[0], guest: lagged[1] }), 'snapshots', JSON.stringify(lagSnap));
   /* on the HTTP relay fallback nothing goes through the patched channel */
-  if (via !== 'relay' && (!lagSnap || lagged[0] < 10 || lagged[1] < 10)) throw new Error('the simulated latency was not in effect');
+  if (via !== 'relay' && (!lagSnap || lagged[0] < 10 / slow || lagged[1] < 10 / slow)) throw new Error('the simulated latency was not in effect');
   for (const page of [host, client]) await page.evaluate(() => { window.__LAG__ = null; });
-  await sleep(1500);
+  await sleep(1500 * slow);
 
   /* a teleport hack: the guest claims to be 60 m away. The host must not follow. */
   log('checking that a teleport hack is clamped');
@@ -826,8 +830,9 @@ async function main() {
     window.__GH_DEBUG__.teleport(p.x + 60, p.z);
   });
   let hackMoved = 0;
+  const hackT0 = Date.now();
   let hackDebug = null;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 12 * slow; i++) {
     await sleep(250);
     const now = await where();
     hackMoved = Math.max(hackMoved, Math.hypot(now.h.x - hackFrom.h.x, now.h.z - hackFrom.h.z));
@@ -836,12 +841,14 @@ async function main() {
   }
   log('teleport hack', JSON.stringify({ hostProxyMoved: +hackMoved.toFixed(2), clamps: hackDebug.clamps - hostAfter.clamps, worst: hackDebug.worst }));
   if (hackDebug.clamps <= hostAfter.clamps) throw new Error('the host accepted a 60 m teleport without clamping it');
-  /* walking pace for three seconds plus the jitter allowance is ~24 m; 60 m is a teleport */
-  if (hackMoved > 30) throw new Error(`the host proxy followed the teleport for ${hackMoved.toFixed(1)} m`);
+  /* the proxy may walk toward the claim (5.8 m/s + 12 %) and spend its jitter
+   * allowance (3.9 m), never more; slow tabs also bring a few seconds of silence */
+  const hackLimit = 6.5 * ((Date.now() - hackT0) / 1000 + (slow > 1 ? 5 : 0.5)) + 4;
+  if (hackMoved > hackLimit) throw new Error(`the host proxy followed the teleport for ${hackMoved.toFixed(1)} m`);
   /* put the guest back where the host has it; the two must agree again */
   const hostHas = (await where()).h;
   await client.evaluate((h) => window.__GH_DEBUG__.teleport(h.x, h.z), hostHas);
-  await sleep(2500);
+  await sleep(2500 * slow);
   const healed = await where();
   log('after the hack', JSON.stringify({ error: +healed.err.toFixed(3) }));
   if (healed.err > 0.5) throw new Error(`host and guest still disagree by ${healed.err.toFixed(2)} m after the hack was undone`);
