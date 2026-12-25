@@ -157,3 +157,13 @@ test('the camera arm never ends inside rock', () => {
   for (const m of land.massifs) for (const r of m.routes) for (const q of r) probe(q[0], land.heightAt(q[0], q[1]) + 1.28, q[1]);
   for (const c of land.caves) for (const P of c.pieces) for (let i = 0; i < 60; i++) probe(P[0], 1.33, P[1]);
 });
+
+test('the host tells the cave from the slope above it, and does not believe a walk through rock', () => {
+  const c = land.caves[0], r = c.rooms[0], m = c.mouths[0], h = land.heightAt(r.x, r.z), a = { x: r.x, z: r.z, gy: 0, inCave: false };
+  assert.equal(climb.judge(a, h, false), false); assert.deepEqual([a.gy, a.inCave], [h, false]);
+  assert.equal(climb.judge(a, FLOOR, false), true, 'sank through the mountain'); assert.deepEqual([a.gy, a.inCave], [h, false]);
+  assert.equal(climb.judge(a, FLOOR, true), false, 'after a teleport the host allowed'); assert.deepEqual([a.gy, a.inCave], [FLOOR, true]);
+  assert.equal(climb.judge(a, h, false), true, 'rose through the roof'); assert.equal(a.inCave, true);
+  const p = world(m, 5, 0), b = { x: p[0], z: p[1], gy: 0, inCave: false }; assert.equal(climb.judge(b, 0.05, false), false); assert.equal(b.inCave, true);
+  Object.assign(b, { x: 0, z: 0 }); assert.equal(climb.judge(b, 0, false), false); assert.deepEqual([b.gy, b.inCave], [0, false]);
+});
