@@ -216,7 +216,7 @@ export default function Game() {
           <div
             className="pill stat"
             id="ammoPill"
-            title="Weapon ammo — 1 pistol, 2 shotgun, 3 rifle, 4 AK-47, 5 Big Game Rifle, 6 Frostbite, 7 Sandstorm, 8 Pni's Bane RPG"
+            title="Tap (or press V) for the next weapon, then empty hands — 1 pistol, 2 shotgun, 3 rifle, 4 AK-47, 5 Big Game Rifle, 6 Frostbite, 7 Sandstorm, 8 Pni's Bane RPG"
             hidden
           >
             <span className="k" id="gunName">Pistol</span>
@@ -327,34 +327,6 @@ export default function Game() {
             ) : null}
           </div>
 
-          <div className="genderPick">
-            <div className="genderQ" id="genderQ">
-              What&apos;s your gender?
-            </div>
-            <div className="genderRow" role="group" aria-labelledby="genderQ">
-              <button className="genderBtn" data-gender="unknown" type="button" aria-pressed="false">
-                <span className="gFace" aria-hidden="true">
-                  ?
-                </span>
-                <span className="gTag">Unknown</span>
-                <span className="gSub">? skin</span>
-              </button>
-              <button className="genderBtn" data-gender="female" type="button" aria-pressed="false">
-                <span className="gFace" aria-hidden="true">
-                  ♀
-                </span>
-                <span className="gTag">Female</span>
-                <span className="gSub">girl</span>
-              </button>
-              <button className="genderBtn" data-gender="male" type="button" aria-pressed="false">
-                <span className="gFace" aria-hidden="true">
-                  ♂
-                </span>
-                <span className="gTag">Male</span>
-                <span className="gSub">boy</span>
-              </button>
-            </div>
-          </div>
           <div className="avatarPick">
             <button
               className="btn avatarToggle"
@@ -418,7 +390,7 @@ export default function Game() {
                 </label>
                 <label className="avatarField">
                   Hat
-                  <select id="avHat" defaultValue="none">
+                  <select id="avHat" defaultValue="straw">
                     <option value="none">No hat</option>
                     <option value="straw">Straw hat</option>
                     <option value="cap">Cap</option>
@@ -454,7 +426,7 @@ export default function Game() {
             Admin unlocked — everything is yours. Press <kbd>F2</kbd> or <kbd>P</kbd> to open this panel.
             Spawn any creature or item, morph into any animal, person or object, grant every weapon and food,
             teleport to every biome, lift anything, turn on Never Die, and one-shot every animal. Press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>{' '}
-            <kbd>4</kbd> <kbd>5</kbd> to switch guns, or <kbd>V</kbd> to cycle every gun you own. <kbd>E</kbd> or right-click to fire. Flight: <kbd>B</kbd>, then look
+            <kbd>4</kbd> <kbd>5</kbd> to switch guns, or <kbd>V</kbd> to go through every weapon you own and then empty hands. <kbd>X</kbd> puts everything away. <kbd>E</kbd> or right-click to fire. Flight: <kbd>B</kbd>, then look
             up and hold <kbd>W</kbd> to climb. Aim first, then open this panel: spawned things and the tornado
             land at your crosshair. Tornadoes lift animals and will carry you to the top. Turn Lift Everything
             off to open chests or eat meat with your fists — a drawn gun always eats meat and opens chests first.

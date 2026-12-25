@@ -649,3 +649,24 @@ test('module: twenty minutes as a guest leave nothing behind in the scene', () =
     assert.ok(w.scene.children.length < 120);
   }
 });
+
+test('an insect the player kills is gone at once and its kind stays away for a while', () => {
+  const w = sim({ hills: [HILL], fruits: [berryBush(8, 8)] });
+  garden(w);
+  for (const kind of INSECT_KINDS) {
+    const e = w.bugs.spawn(kind, 3, 3, { admin: true });
+    assert.ok(e, `${kind} spawns`);
+    assert.equal(w.bugs.slay(e), true, `${kind} dies`);
+    assert.ok(e.dead && !inScene(w, e), `${kind} leaves the world`);
+    assert.equal(w.bugs.slay(e), false, `${kind} dies once`);
+  }
+  w.run(1);
+  for (const k of INSECT_KINDS) w.bugs.debug.wipe(k);
+  for (let i = 0; i < 5; i++) { w.run(4); w.bugs.topUp(30); }
+  const early = w.bugs.counts();
+  assert.equal(NEW_KINDS.reduce((n, k) => n + early[k], early.ant), 0, 'none are back within twenty seconds');
+  w.run(40);
+  for (let i = 0; i < 5; i++) w.bugs.topUp(30);
+  const late = w.bugs.counts();
+  assert.ok(NEW_KINDS.some((k) => late[k] > 0), 'the world fills up again later');
+});

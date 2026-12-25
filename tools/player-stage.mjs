@@ -1,7 +1,7 @@
 /* Offline stage for the player body: hands, tools and the avatar, without the game.
  *
  *   node tools/player-stage.mjs --out /tmp/hands.png --eval "stage.fp(); stage.hands({mode:'idle'})"
- *   node tools/player-stage.mjs --out /tmp/av.png --eval "stage.avatar('male',null,{walkT:1,mv:1}); stage.orbit(.6,4.6,1.4)"
+ *   node tools/player-stage.mjs --out /tmp/av.png --eval "stage.avatar('farmer',null,{walkT:1,mv:1}); stage.orbit(.6,4.6,1.4)"
  *
  * Loads lib/world/{meshkit,viewmodel,playerbody}.js straight from disk in
  * headless Chrome (no dev server, nothing listens on a port) and renders one
@@ -60,17 +60,11 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),std(0x4f9a3c));grou
 for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.3,2+((i*7)%5)*.5,.3),std(0x6b5a3a));m.position.set(-14+i*2.2,1,-12-((i*5)%7));m.castShadow=true;scene.add(m);}
 const pivot=(parent,x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;};
 const shade=(g,on)=>{g.traverse(o=>{if(o.isMesh){o.castShadow=on!==false;o.receiveShadow=true;}});return g;};
-const qc=document.createElement('canvas');qc.width=qc.height=256;const qg=qc.getContext('2d');
-qg.fillStyle='#a8a8a8';qg.fillRect(0,0,256,256);qg.fillStyle='#ffffff';qg.textAlign='center';qg.textBaseline='middle';qg.font='900 84px Arial Black,Arial,sans-serif';
-[[64,64],[192,192]].forEach(p=>qg.fillText('?',p[0],p[1]));
-const qPatternTex=new THREE.CanvasTexture(qc);qPatternTex.wrapS=qPatternTex.wrapT=THREE.RepeatWrapping;
-const qBadgeMat=new THREE.MeshBasicMaterial({color:0x2c2340,side:THREE.DoubleSide});
 const kit=createMeshKit(THREE);
 const vm=createViewModel({THREE,kit,std});
-const body=createPlayerBody({THREE,kit,std,qPatternTex,qBadgeMat});
-const LOOKS={unknown:{key:'unknown',scale:.94,skin:0xb9b6c4,hair:0x35251a,eye:0x16120e,shirt:0x5a4b7a,pants:0x463a61,hairStyle:'short',hat:'none'},
-  female:{key:'female',scale:.82,skin:0xf2c7a5,hair:0x5a2f18,eye:0x16120e,shirt:0xd85c8a,pants:0xb64b74,hairStyle:'long',hat:'none'},
-  male:{key:'male',scale:.94,skin:0xe9b98e,hair:0x35251a,eye:0x16120e,shirt:0x3f6d4a,pants:0x2f5639,hairStyle:'short',hat:'straw'}};
+const body=createPlayerBody({THREE,kit,std});
+const LOOKS={farmer:{scale:.94,skin:0xe9b98e,hair:0x35251a,eye:0x16120e,shirt:0x3f6d4a,pants:0x2f5639,hairStyle:'short',hat:'straw'},
+  casual:{scale:.94,skin:0xf2c7a5,hair:0x5a2f18,eye:0x16120e,shirt:0xd85c8a,pants:0xb64b74,hairStyle:'long',hat:'none'}};
 /* the same view-model roots as lib/game.js */
 const mk=(x,y,z,rx,ry,rz)=>{const g=new THREE.Group();g.position.set(x,y,z);g.rotation.set(rx||0,ry||0,rz||0);camera.add(g);return g;};
 const roots={fist:mk(.30,-.34,-.62),fistLeft:mk(-.30,-.34,-.62),hand:mk(.32,-.34,-.62),carry:mk(0,0,0),
@@ -92,7 +86,7 @@ const stage={THREE,scene,camera,renderer,vm,body,roots,kit,sun,hemi,avatars,
     roots.fist.visible=m==='idle';roots.fistLeft.visible=m==='idle'||m==='sword'||m==='palm'||m==='hug'||m==='over';
     roots.hand.visible=m==='palm'||m==='hug'||m==='over';roots.sword.visible=m==='sword';roots.gun.visible=m==='gun';roots.rod.visible=m==='rod';
     for(let i=0;i<40;i++)vm.update(.05,s);},
-  avatar(key,look,pose,x,z,ry){const g=body.build();body.setLook(g,Object.assign({},LOOKS[key||'male'],look));g.position.set(x||0,0,z||0);g.rotation.y=ry||0;scene.add(g);
+  avatar(key,look,pose,x,z,ry){const g=body.build();body.setLook(g,Object.assign({},LOOKS[key]||LOOKS.farmer,look));g.position.set(x||0,0,z||0);g.rotation.y=ry||0;scene.add(g);
     avatars.push(g);if(pose)stage.pose(g,pose);return g;},
   pose(g,o,n){/* walkT leads up to the asked value at the asked rate, so runs read as runs */
     const k=n||60,rate=(o.run?12:9)*(o.mv||0);for(let i=1;i<=k;i++)body.pose(g.userData,Object.assign({dt:1/60},o,{walkT:(o.walkT||0)+100-(k-i)*rate/60}));},
