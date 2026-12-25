@@ -1068,6 +1068,18 @@ try {
       return out;
     });
     const g = report.guest;
+    /* the host sees the guest walk with real keys, and its avatar moves its legs;
+       the dev relay can lag seconds behind on a busy machine, so watch for a while */
+    const eye = host.evaluate(async () => {
+      const N = window.__GH_NET__, r = { speed: 0, leg: 0 };
+      const a = N.remotes[0], x0 = a.x, z0 = a.z;
+      const end = performance.now() + 7000;
+      while (performance.now() < end) { await new Promise((q) => setTimeout(q, 40)); const b = N.remotes[0]; r.speed = Math.max(r.speed, b.netSpeed || 0); r.leg = Math.max(r.leg, Math.abs(b.legX || 0)); r.moved = Math.hypot(b.x - x0, b.z - z0); }
+      return r;
+    });
+    await guest.evaluate(async () => { const H = window.__FEEL__; const p = H.D.cam(); H.D.look(p.yaw + Math.PI, -0.1); await H.sleep(300); H.key('keydown', 'w'); await H.sleep(1500); H.key('keyup', 'w'); });
+    g.hostSees = await eye;
+    expect(g.hostSees.moved > 2 && g.hostSees.leg > 0.05, 'the host sees the guest walk');
     expect(g.role === 'client' && g.burst >= 18 && g.speckMoved > 0.05 && g.afterFade === 0, 'particles fly and die on a guest');
     expect(Math.abs(g.walk - 5.8) < 0.1 && g.walkDust > 0, 'a guest walks at full speed and kicks up dust');
     expect(g.punchT > 0.2, 'a guest sees its own fist swing');
