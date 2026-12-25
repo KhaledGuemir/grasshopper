@@ -982,7 +982,20 @@ const SCENARIOS = {
         return N.find('bear').find((q) => !before.has(q.id)).id;
       });
       await put(bear, T.next);
-      await until(guest, () => /Mauled by a bear/.test(window.__GH_NET__.me.toast), null, 'a bear throws the guest', 14000);
+      /* judged by the damage: the message can be replaced at once by the one that announces the night */
+      const seen = [];
+      const watch = setInterval(() => {
+        Promise.all([
+          host.evaluate((i) => { const e = window.__GH_DEBUG__.creatures('bear').find((o) => o.id === i); return e && { state: e.state, x: e.x, y: e.y, z: e.z, spd: e.spd }; }, bear),
+          guest.evaluate(() => { const m = window.__GH_NET__.me; return { hp: m.hp, toast: m.toast }; }), actor(),
+        ]).then(([e, m, g]) => seen.push({ bear: e, me: m, at: g && [g.x, g.y, g.z].map((v) => +v.toFixed(1)) })).catch(() => {});
+      }, 1000);
+      try {
+        await until(guest, (was) => window.__GH_NET__.me.hp < was - 0.5, hp, 'a bear throws the guest', 14000);
+      } catch (e) {
+        log('the bear never got there', JSON.stringify(seen));
+        throw e;
+      } finally { clearInterval(watch); }
       await host.evaluate(() => window.__GH_DEBUG__.freezeAI(true));
       await sleep(2500);
       await agree('where the guest came down');
@@ -994,7 +1007,20 @@ const SCENARIOS = {
       const up = await until(host, () => { const q = window.__GH_NET__.actors[0]; return q.tornado && q.twist > 9 && q; }, null, 'a tornado on the mountain takes the guest', 9000);
       const [a, b] = await Promise.all([host, guest].map((p) => p.evaluate((i) => window.__GH_NET__.tornadoes.find((t) => t.id === i), id)));
       check(a && b && dist(a, b) < 2.5 && Math.abs(a.y - b.y) < 2.5, 'it stands in one place, on the slope, on both screens', { a, b });
-      check(up.avatar.y > (await ground(host, up.x, up.z)) + 3, 'the host sees the guest off the ground', { y: up.avatar.y, ground: await ground(host, up.x, up.z) });
+      /* height over the land right below, frame by frame while it spins them round: at
+         15 m/s beside a cliff, a position and a height from two moments do not compare */
+      const clear = (page, who) => page.evaluate(async (host) => {
+        const N = window.__GH_NET__, L = window.__GH_DEBUG__.mountains.land, out = [];
+        for (let i = 0; i < 40; i++) {
+          await new Promise(requestAnimationFrame);
+          const a = N.actors[0], q = host ? a && a.tornado && a.avatar : N.player;
+          if (q) out.push(q.y - L.heightAt(q.x, q.z));
+        }
+        return { frames: out.length, lowest: Math.min(...out), highest: Math.max(...out) };
+      }, who === 'host');
+      const [overHost, overGuest] = await Promise.all([clear(host, 'host'), clear(guest, 'guest')]);
+      check(overHost.frames > 5 && overHost.lowest > 1, 'the host sees the guest above the slope all the way round', overHost);
+      check(overGuest.lowest > 1, 'and so does the guest', overGuest);
       await host.evaluate(() => window.__GH_NET__.stopTornado());
       await until(guest, () => !window.__GH_NET__.me.tornado, null, 'it lets go', 4000);
       await sleep(4000);
