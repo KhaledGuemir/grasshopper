@@ -621,7 +621,7 @@ const SCENARIOS = {
     const id = await host.evaluate(([x, z]) => window.__GH_NET__.tornadoAt(x, z), [STAGE.x + 34, STAGE.z]);
     const seen = await until(guest, (i) => window.__GH_NET__.tornadoes.find((t) => t.id === i), id, 'the guest sees the tornado');
     await sleep(1500);
-    const [a, b] = await Promise.all([host.evaluate(() => window.__GH_NET__.tornadoes[0]), guest.evaluate(() => window.__GH_NET__.tornadoes[0])]);
+    const [a, b] = await Promise.all([host, guest].map((p) => p.evaluate((i) => window.__GH_NET__.tornadoes.find((t) => t.id === i), id))); /* a storm may have brought one of its own */
     check(dist(a, b) < 2.5 && Math.abs(a.age - b.age) < 0.6, 'where and when the host has it', { gap: dist(a, b), a, b });
     void seen;
     if (SHOTS) {
