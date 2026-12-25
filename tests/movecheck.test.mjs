@@ -5,6 +5,7 @@ import {
   ENVELOPE,
   MOVE,
   clampJump,
+  clampFall,
   createMoveCheck,
   maxJumpHeight,
   speedLimit,
@@ -337,4 +338,14 @@ test('without a push the same flight is clamped, and pushes do not add up', () =
 test('a tornado is faster than legs, and only a tornado', () => {
   assert.equal(speedLimit({ tornado: true }), ENVELOPE.tornado);
   assert.ok(ENVELOPE.tornado > Math.hypot(15, 7) + 5.5 * 0.9);
+});
+
+test('clampFall: a jump on flat ground as before, a fall from a cliff, but nobody hangs in the air', () => {
+  for (const jy of [-1, 0, 0.5, 1.2, 3, 50, NaN]) assert.equal(clampFall(jy, 0, 0, 0.2), clampJump(jy));
+  /* stepped off a 40 m cliff: true heights pass at every moment, half a second of latency included */
+  for (let t = 0; t < 2; t += 0.1) { const jy = Math.max(0, 40 - 10 * t * t); assert.ok(Math.abs(clampFall(jy, 10, 50, t + 0.5) - jy) < 1e-9, 't ' + t); }
+  /* claiming more than the last ground plus a jump */
+  assert.ok(clampFall(90, 10, 50, 0.2) < 41.5);
+  /* hovering: the ceiling comes down like a falling body */
+  assert.ok(clampFall(40, 10, 50, 3) < 10); assert.equal(clampFall(40, 10, 50, 6), clampJump(40));
 });
