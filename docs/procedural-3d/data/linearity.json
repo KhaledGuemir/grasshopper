@@ -1,0 +1,130 @@
+{
+  "page": "raymarch.html?mode=linearity",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "result": {
+    "mode": "linearity",
+    "out": {
+      "replace": [
+        {
+          "passes": 1,
+          "totalMs": 3.835,
+          "min": 2.875,
+          "max": 8.73,
+          "perPassMs": 3.835
+        },
+        {
+          "passes": 2,
+          "totalMs": 2.535,
+          "min": 2.19,
+          "max": 2.995,
+          "perPassMs": 1.2675
+        },
+        {
+          "passes": 5,
+          "totalMs": 2.54,
+          "min": 2.225,
+          "max": 2.635,
+          "perPassMs": 0.508
+        },
+        {
+          "passes": 10,
+          "totalMs": 2.37,
+          "min": 2.295,
+          "max": 3.385,
+          "perPassMs": 0.237
+        },
+        {
+          "passes": 20,
+          "totalMs": 2.42,
+          "min": 2.33,
+          "max": 2.695,
+          "perPassMs": 0.121
+        },
+        {
+          "passes": 40,
+          "totalMs": 2.895,
+          "min": 2.67,
+          "max": 3.185,
+          "perPassMs": 0.0724
+        },
+        {
+          "passes": 80,
+          "totalMs": 2.835,
+          "min": 2.7,
+          "max": 3.03,
+          "perPassMs": 0.0354
+        }
+      ],
+      "accumulate": [
+        {
+          "passes": 1,
+          "totalMs": 2.48,
+          "min": 2.205,
+          "max": 3.115,
+          "perPassMs": 2.48
+        },
+        {
+          "passes": 2,
+          "totalMs": 4.305,
+          "min": 4.16,
+          "max": 4.83,
+          "perPassMs": 2.1525
+        },
+        {
+          "passes": 5,
+          "totalMs": 10.72,
+          "min": 9.915,
+          "max": 11.965,
+          "perPassMs": 2.144
+        },
+        {
+          "passes": 10,
+          "totalMs": 22.26,
+          "min": 21.31,
+          "max": 25.165,
+          "perPassMs": 2.226
+        },
+        {
+          "passes": 20,
+          "totalMs": 49.185,
+          "min": 47.53,
+          "max": 51.795,
+          "perPassMs": 2.4592
+        },
+        {
+          "passes": 40,
+          "totalMs": 107.12,
+          "min": 101.285,
+          "max": 112.87,
+          "perPassMs": 2.678
+        },
+        {
+          "passes": 80,
+          "totalMs": 237.71,
+          "min": 221.8,
+          "max": 254.48,
+          "perPassMs": 2.9714
+        }
+      ]
+    },
+    "gl": {
+      "webgl2": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "glsl": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 4,
+      "timerQuery": true,
+      "conservativeDepth": true,
+      "clipControl": true,
+      "floatRT": true,
+      "crossOriginIsolated": true,
+      "webgpu": true,
+      "three": "128"
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,37 @@
+{
+  "page": "mixed.html?mode=gfx",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "result": {
+    "mode": "gfx",
+    "gl": {
+      "webgl2": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "glsl": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 4,
+      "timerQuery": true,
+      "conservativeDepth": true,
+      "clipControl": true,
+      "floatRT": true,
+      "crossOriginIsolated": true,
+      "webgpu": true,
+      "three": "128"
+    },
+    "gfx": {
+      "level": 2,
+      "hdr": true,
+      "msaa": true,
+      "width": 1280,
+      "height": 800
+    },
+    "calls": 47,
+    "triangles": 13758,
+    "programs": 17,
+    "glError": 0
+  },
+  "errors": []
+}

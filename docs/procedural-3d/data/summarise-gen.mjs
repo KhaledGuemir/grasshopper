@@ -1,0 +1,5 @@
+import fs from 'node:fs';
+const L = [['node', 'gen-node.json'], ['chrome1', 'gen-chrome-main-1.json'], ['chrome2', 'gen-chrome-main-2.json'], ['worker', 'gen-chrome-worker.json'], ['firefox', 'gen-firefox.json'], ['webkit', 'gen-webkit.json']].map(([k, f]) => { const o = JSON.parse(fs.readFileSync(f)); return [k, o.result || o]; });
+for (let i = 0; i < L[0][1].rows.length; i++) { console.log(L[0][1].rows[i].name, L[0][1].rows[i].triangles, 'tris', (L[0][1].rows[i].bytes / 1024).toFixed(0) + ' KB'); console.log('   ', L.map(([k, r]) => `${k} ${r.rows[i].firstMs}/${r.rows[i].ms.min}/${r.rows[i].ms.med}/${r.rows[i].ms.max}`).join(' | ')); console.log('    fp', new Set(L.map(([, r]) => r.rows[i].fingerprint)).size === 1 ? 'IDENTICAL' : L.map(([k, r]) => k + ':' + r.rows[i].fingerprint).join(' ')); }
+for (const k in L[0][1].perQuery) console.log(k, L.map(([n, r]) => `${n} ${r.perQuery[k].min}/${r.perQuery[k].med}`).join(' | '));
+for (const k in L[0][1].math) console.log(k, L.map(([n, r]) => n + ':' + r.math[k]).join(' '));

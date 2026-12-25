@@ -1,0 +1,477 @@
+{
+  "page": "compare.html?mode=bench&kind=tree",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    59,
+    48
+  ],
+  "gpuUtilAtEnd": 93,
+  "when": "2026-12-25T17:02:37.181Z",
+  "result": {
+    "mode": "bench",
+    "kind": "tree",
+    "view": "field",
+    "size": [
+      1280,
+      800
+    ],
+    "msaa": 4,
+    "sweeps": 3,
+    "rounds": 5,
+    "rows": [
+      {
+        "variant": "assembly",
+        "n": 1,
+        "calls": 4,
+        "triangles": 100,
+        "frameMs": {
+          "n": 15,
+          "min": 0.453,
+          "med": 0.6655,
+          "max": 1.3085,
+          "mean": 0.7411
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0175,
+          "med": 0.0355,
+          "max": 0.0565,
+          "mean": 0.0324
+        },
+        "timerQueryMs": 1.6027,
+        "geometryBytes": 4952,
+        "instanceBytes": 0,
+        "framesPerRound": 10
+      },
+      {
+        "variant": "merged",
+        "n": 1,
+        "calls": 2,
+        "triangles": 100,
+        "frameMs": {
+          "n": 15,
+          "min": 0.5318,
+          "med": 0.6271,
+          "max": 0.7331,
+          "mean": 0.6267
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0088,
+          "med": 0.0123,
+          "max": 0.0215,
+          "mean": 0.0133
+        },
+        "timerQueryMs": 1.1056,
+        "geometryBytes": 6080,
+        "instanceBytes": 0,
+        "framesPerRound": 69
+      },
+      {
+        "variant": "instanced3",
+        "n": 1,
+        "calls": 4,
+        "triangles": 100,
+        "frameMs": {
+          "n": 15,
+          "min": 0.5065,
+          "med": 0.6371,
+          "max": 0.7149,
+          "mean": 0.6266
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0139,
+          "med": 0.0166,
+          "max": 0.0234,
+          "mean": 0.0173
+        },
+        "timerQueryMs": 1.4567,
+        "geometryBytes": 4952,
+        "instanceBytes": 192,
+        "framesPerRound": 59
+      },
+      {
+        "variant": "instanced1",
+        "n": 1,
+        "calls": 2,
+        "triangles": 100,
+        "frameMs": {
+          "n": 15,
+          "min": 0.4957,
+          "med": 0.6039,
+          "max": 0.7943,
+          "mean": 0.6121
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0104,
+          "med": 0.012,
+          "max": 0.0162,
+          "mean": 0.0125
+        },
+        "timerQueryMs": 1.8642,
+        "geometryBytes": 6080,
+        "instanceBytes": 64,
+        "framesPerRound": 51
+      },
+      {
+        "variant": "sdf",
+        "n": 1,
+        "calls": 2,
+        "triangles": 52,
+        "frameMs": {
+          "n": 15,
+          "min": 0.459,
+          "med": 0.6161,
+          "max": 0.7486,
+          "mean": 0.6106
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0097,
+          "med": 0.0119,
+          "max": 0.0277,
+          "mean": 0.0128
+        },
+        "timerQueryMs": 1.7973,
+        "geometryBytes": 2424,
+        "instanceBytes": 64,
+        "framesPerRound": 50
+      },
+      {
+        "variant": "sdf-noshadow",
+        "n": 1,
+        "calls": 2,
+        "triangles": 52,
+        "frameMs": {
+          "n": 15,
+          "min": 0.4517,
+          "med": 0.5988,
+          "max": 0.9775,
+          "mean": 0.6529
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0133,
+          "med": 0.0183,
+          "max": 0.0321,
+          "mean": 0.0198
+        },
+        "timerQueryMs": 1.1957,
+        "geometryBytes": 2424,
+        "instanceBytes": 64,
+        "framesPerRound": 12
+      },
+      {
+        "variant": "assembly",
+        "n": 100,
+        "calls": 268,
+        "triangles": 5374,
+        "frameMs": {
+          "n": 15,
+          "min": 0.8126,
+          "med": 0.9459,
+          "max": 1.2956,
+          "mean": 0.9923
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.3203,
+          "med": 0.3415,
+          "max": 0.4015,
+          "mean": 0.3509
+        },
+        "timerQueryMs": 2.0341,
+        "geometryBytes": 4952,
+        "instanceBytes": 0,
+        "framesPerRound": 17
+      },
+      {
+        "variant": "merged",
+        "n": 100,
+        "calls": 93,
+        "triangles": 5560,
+        "frameMs": {
+          "n": 15,
+          "min": 0.6423,
+          "med": 0.8323,
+          "max": 1.1987,
+          "mean": 0.8506
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.1113,
+          "med": 0.121,
+          "max": 0.1421,
+          "mean": 0.121
+        },
+        "timerQueryMs": 2.4062,
+        "geometryBytes": 6080,
+        "instanceBytes": 0,
+        "framesPerRound": 26
+      },
+      {
+        "variant": "instanced3",
+        "n": 100,
+        "calls": 4,
+        "triangles": 6040,
+        "frameMs": {
+          "n": 15,
+          "min": 0.6672,
+          "med": 0.9523,
+          "max": 1.1072,
+          "mean": 0.9131
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0144,
+          "med": 0.0164,
+          "max": 0.0205,
+          "mean": 0.0166
+        },
+        "timerQueryMs": 2.9076,
+        "geometryBytes": 4952,
+        "instanceBytes": 19200,
+        "framesPerRound": 51
+      },
+      {
+        "variant": "instanced1",
+        "n": 100,
+        "calls": 2,
+        "triangles": 6040,
+        "frameMs": {
+          "n": 15,
+          "min": 0.8013,
+          "med": 0.9463,
+          "max": 1.127,
+          "mean": 0.9769
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0126,
+          "med": 0.0146,
+          "max": 0.0222,
+          "mean": 0.0155
+        },
+        "timerQueryMs": 2.531,
+        "geometryBytes": 6080,
+        "instanceBytes": 6400,
+        "framesPerRound": 27
+      },
+      {
+        "variant": "sdf",
+        "n": 100,
+        "calls": 2,
+        "triangles": 1240,
+        "frameMs": {
+          "n": 15,
+          "min": 2.8855,
+          "med": 3.3925,
+          "max": 4.0148,
+          "mean": 3.3835
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0148,
+          "med": 0.0165,
+          "max": 0.0222,
+          "mean": 0.0172
+        },
+        "timerQueryMs": 8.4239,
+        "geometryBytes": 2424,
+        "instanceBytes": 6400,
+        "framesPerRound": 20
+      },
+      {
+        "variant": "sdf-noshadow",
+        "n": 100,
+        "calls": 2,
+        "triangles": 1240,
+        "frameMs": {
+          "n": 15,
+          "min": 2.4658,
+          "med": 2.8717,
+          "max": 3.8471,
+          "mean": 2.9418
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0175,
+          "med": 0.0225,
+          "max": 0.0521,
+          "mean": 0.0246
+        },
+        "timerQueryMs": 6.6094,
+        "geometryBytes": 2424,
+        "instanceBytes": 6400,
+        "framesPerRound": 12
+      },
+      {
+        "variant": "assembly",
+        "n": 1000,
+        "calls": 2460,
+        "triangles": 49192,
+        "frameMs": {
+          "n": 15,
+          "min": 3.4106,
+          "med": 3.8678,
+          "max": 4.7594,
+          "mean": 4.0076
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 2.8406,
+          "med": 3.1194,
+          "max": 3.5783,
+          "mean": 3.177
+        },
+        "timerQueryMs": 1.0127,
+        "geometryBytes": 4952,
+        "instanceBytes": 0,
+        "framesPerRound": 9
+      },
+      {
+        "variant": "merged",
+        "n": 1000,
+        "calls": 834,
+        "triangles": 50020,
+        "frameMs": {
+          "n": 15,
+          "min": 1.115,
+          "med": 1.4936,
+          "max": 1.7421,
+          "mean": 1.476
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.7971,
+          "med": 0.8554,
+          "max": 1.0407,
+          "mean": 0.8811
+        },
+        "timerQueryMs": 3.4235,
+        "geometryBytes": 6080,
+        "instanceBytes": 0,
+        "framesPerRound": 14
+      },
+      {
+        "variant": "instanced3",
+        "n": 1000,
+        "calls": 4,
+        "triangles": 60040,
+        "frameMs": {
+          "n": 15,
+          "min": 1.0799,
+          "med": 1.2479,
+          "max": 1.4465,
+          "mean": 1.26
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0146,
+          "med": 0.0174,
+          "max": 0.0254,
+          "mean": 0.0187
+        },
+        "timerQueryMs": 4.3327,
+        "geometryBytes": 4952,
+        "instanceBytes": 192000,
+        "framesPerRound": 36
+      },
+      {
+        "variant": "instanced1",
+        "n": 1000,
+        "calls": 2,
+        "triangles": 60040,
+        "frameMs": {
+          "n": 15,
+          "min": 1.0919,
+          "med": 1.2015,
+          "max": 1.4424,
+          "mean": 1.2069
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.0112,
+          "med": 0.0133,
+          "max": 0.0154,
+          "mean": 0.0131
+        },
+        "timerQueryMs": 3.1469,
+        "geometryBytes": 6080,
+        "instanceBytes": 64000,
+        "framesPerRound": 42
+      },
+      {
+        "variant": "sdf",
+        "n": 1000,
+        "calls": 2,
+        "triangles": 12040,
+        "frameMs": {
+          "n": 15,
+          "min": 4.9,
+          "med": 6.2995,
+          "max": 7.1285,
+          "mean": 6.2362
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.019,
+          "med": 0.024,
+          "max": 0.036,
+          "mean": 0.0252
+        },
+        "timerQueryMs": 16.0692,
+        "geometryBytes": 2424,
+        "instanceBytes": 64000,
+        "framesPerRound": 10
+      },
+      {
+        "variant": "sdf-noshadow",
+        "n": 1000,
+        "calls": 2,
+        "triangles": 12040,
+        "frameMs": {
+          "n": 15,
+          "min": 4.79,
+          "med": 5.5828,
+          "max": 6.1533,
+          "mean": 5.5706
+        },
+        "cpuSubmitMs": {
+          "n": 15,
+          "min": 0.02,
+          "med": 0.025,
+          "max": 0.0467,
+          "mean": 0.0282
+        },
+        "timerQueryMs": 9.7082,
+        "geometryBytes": 2424,
+        "instanceBytes": 64000,
+        "framesPerRound": 9
+      }
+    ],
+    "bake": null,
+    "programs": 10,
+    "gl": {
+      "webgl2": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "glsl": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 4,
+      "timerQuery": true,
+      "conservativeDepth": true,
+      "clipControl": true,
+      "floatRT": true,
+      "crossOriginIsolated": true,
+      "webgpu": true,
+      "three": "128"
+    }
+  },
+  "errors": []
+}

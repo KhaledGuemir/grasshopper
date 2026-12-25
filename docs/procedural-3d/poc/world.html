@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>world: heightfield terrain, cave, grown trees, baked rocks, one raymarched object</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+/* The proof of concept: everything is made from equations, seen through the game's camera.
+ *   ?mode=shot&view=hill|cave|hybrid|far    one frame
+ *   ?mode=bench      frame cost of each layer (flat disc -> terrain -> + trees -> + rocks -> + raymarch at 1, 1/2, 1/4 size)
+ *   ?mode=walk       240 m walk with chunk streaming: worst frame, chunk build cost
+ *   ?mode=play       walk about yourself: WASD + mouse drag
+ */
+import { THREE, GAME, params, makeRenderer, makeWorld, std, blockingTimer, geometryBytes, glInfo, stats, done, fail } from './lib/common.js';
+import { makeTerrain, buildChunk } from './lib/terrain.js';
+import { surfaceNets, rockSdf, ROCK_MIN, ROCK_MAX } from './lib/isosurface.js';
+import { fractalTree } from './lib/parametric.js';
+import { makeCave } from './lib/cave.js';
+import { hash3 } from './lib/noise.js';
+import { fullscreenRaymarch, accumulate } from './lib/fullscreen.js';
+const P = params(), mode = P.mode || 'shot', view = P.view || 'hill', SEED = P.seed || 4242;
+try {
+  const renderer = makeRenderer({ antialias: mode !== 'bench' }), W = makeWorld(renderer), { scene, camera } = W, T = makeTerrain(SEED);
+  const geoOf = (r) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(r.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(r.normal, 3)); if (r.color) g.setAttribute('color', new THREE.BufferAttribute(r.color, 3)); if (r.index) g.setIndex(new THREE.BufferAttribute(r.index, 1)); return g; };
+  const landM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const SIZE = 64, LOD = [[90, 32], [190, 16], [420, 8]];
+  const chunks = new Map(), land = new THREE.Group(), buildMs = []; let landBytes = 0;
+  const wantRes = (d) => { for (const [m, r] of LOD) if (d < m) return r; return 0; };
+  /* one pass over the ring; builds at most `budget` chunks, nearest first; returns how many are still missing */
+  function stream(px, pz, budget) {
+    const ci = Math.round(px / SIZE), cj = Math.round(pz / SIZE), todo = [];
+    for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) {
+      const cx = (ci + i) * SIZE, cz = (cj + j) * SIZE, d = Math.sqrt((cx - px) ** 2 + (cz - pz) ** 2), res = wantRes(d), key = cx + ',' + cz, c = chunks.get(key);
+      if (res && (!c || c.res !== res)) todo.push([d, cx, cz, res, key]);
+    }
+    for (const [key, c] of chunks) if (Math.sqrt((c.cx - px) ** 2 + (c.cz - pz) ** 2) > 480) { land.remove(c.m); landBytes -= geometryBytes(c.m.geometry); c.m.geometry.dispose(); chunks.delete(key); }
+    todo.sort((a, b) => a[0] - b[0]);
+    for (const [, cx, cz, res, key] of todo.slice(0, budget)) {
+      const old = chunks.get(key); if (old) { land.remove(old.m); landBytes -= geometryBytes(old.m.geometry); old.m.geometry.dispose(); }
+      const r = buildChunk(T, cx, cz, SIZE, res, { skirt: 4 }); buildMs.push(r.ms);
+      const m = new THREE.Mesh(geoOf(r), landM); m.receiveShadow = true; m.matrixAutoUpdate = false; land.add(m); landBytes += r.bytes; chunks.set(key, { m, res, cx, cz });
+    }
+    return Math.max(0, todo.length - budget);
+  }
+  /* props stand on heightAt: grown trees (3 shapes) and baked boulders */
+  const trees = new THREE.Group(), rocks = new THREE.Group(), o = new THREE.Object3D(); let propBytes = 0;
+  function scatter(px, pz) {
+    const kinds = [0, 1, 2].map((k) => fractalTree(SEED + k, { depth: 4 })), rockG = [0, 1].map((k) => surfaceNets(rockSdf(k), ROCK_MIN, ROCK_MAX, [14, 8, 12]));
+    const tl = [[], [], []], rl = [[], []];
+    for (let j = -26; j <= 26; j++) for (let i = -26; i <= 26; i++) {
+      const gx = Math.round(px / 12) + i, gz = Math.round(pz / 12) + j, h = (k) => (hash3(gx, gz, k, SEED) >>> 8) / 16777216, x = (gx + h(1) * 0.8) * 12, z = (gz + h(2) * 0.8) * 12, y = T.heightAt(x, z), ny = T.normalAt(x, z)[1];
+      if (y > 2 && y < 45 && ny > 0.86 && h(3) < 0.42) tl[(h(4) * 3) | 0].push([x, y - 0.1, z, 0.8 + h(5) * 0.7, h(6) * 6.28]);
+      else if (h(3) > 0.8) rl[(h(4) * 2) | 0].push([x, y - 0.15, z, 0.7 + h(5) * 1.8, h(6) * 6.28]);
+    }
+    const inst = (r, list, mat, group) => { const im = new THREE.InstancedMesh(geoOf(r), mat, list.length); list.forEach((t, i) => { o.position.set(t[0], t[1], t[2]); o.scale.setScalar(t[3]); o.rotation.set(0, t[4], 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; group.add(im); propBytes += r.bytes + list.length * 64; };
+    const treeM = std(0xffffff, { vertexColors: true }), rockM = std(0x8f8a82);
+    kinds.forEach((k, i) => inst(k, tl[i], treeM, trees)); rockG.forEach((k, i) => inst(k, rl[i], rockM, rocks));
+    return { trees: tl.reduce((s, a) => s + a.length, 0), rocks: rl.reduce((s, a) => s + a.length, 0) };
+  }
+  const flat = new THREE.Mesh(new THREE.CircleGeometry(812, 40), new THREE.MeshStandardMaterial({ color: 0x5fae3d, roughness: 1 })); flat.rotation.x = -Math.PI / 2; flat.receiveShadow = true;
+  const X0 = P.x == null ? -420 : P.x, Z0 = P.z == null ? 340 : P.z, YAW = P.yaw == null ? 3.927 : P.yaw;
+  const eye = (x, z, yaw, pitch) => W.setCam(x, T.heightAt(x, z) + GAME.eye, z, yaw, pitch);
+  let caveInfo = null;
+  function cave() {
+    const c = makeCave(SEED), r = surfaceNets((x, y, z) => -c.field(x, y, z), c.min, c.max, [140, 28, 72]);
+    const m = new THREE.Mesh(geoOf(r), std(0x7d7a74, { side: THREE.DoubleSide })); scene.add(m); scene.fog = null; scene.background = new THREE.Color(0x05060a); W.sun.visible = false; W.hemi.intensity = 0.25;
+    const lamp = new THREE.PointLight(0xffb060, 1.4, 26); lamp.position.set(0, 3, 0); scene.add(lamp); const l2 = new THREE.PointLight(0x60a0ff, 1.2, 26); l2.position.set(24, 4, 4); scene.add(l2);
+    /* a walker driven straight down the spine, pushed out of the rock by the same function */
+    const p = { x: -24, y: 0, z: 0 }; let inside = 0, steps = 0, worst = -9;
+    for (let s = 1; s < c.spine.length; s++) for (let k = 0; k < 400; k++) { const dx = c.spine[s][0] - p.x, dz = c.spine[s][2] - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < 0.3) break; p.x += dx / d * 0.1 + dz / d * 0.12; p.z += dz / d * 0.1 - dx / d * 0.12; c.push(p, 0.5); steps++; const f = c.field(p.x, 1, p.z); worst = Math.max(worst, f); if (f < -0.35) inside++; }
+    caveInfo = { triangles: r.triangles, ms: r.ms, walker: { steps, clearSteps: inside, worstField: +worst.toFixed(3), end: [+p.x.toFixed(1), +p.z.toFixed(1)] } };
+    W.setCam(-9, 1.7, 5, -1.25, 0.05);
+  }
+  if (view === 'cave') { cave(); renderer.render(scene, camera); renderer.render(scene, camera); done({ mode, view, caveInfo, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }); }
+  else {
+    scene.add(land, trees, rocks); while (stream(X0, Z0, 999)); const firstBuild = buildMs.slice(); const count = scatter(X0, Z0);
+    if (view === 'far') { W.setCam(X0, T.heightAt(X0, Z0) + 60, Z0, YAW, -0.25); } else eye(X0, Z0, YAW, P.pitch || 0);
+    const size = [1280, 800];
+    /* scene (plain target with a depth texture) -> raymarch at reduced size, tested against scene depth -> screen */
+    const rt = new THREE.WebGLRenderTarget(size[0], size[1]); rt.depthTexture = new THREE.DepthTexture(size[0], size[1]); rt.depthTexture.type = THREE.UnsignedIntType;
+    const fs = fullscreenRaymarch(camera, { scene: 6, steps: 64, sceneDepth: true, maxd: 400 });
+    const f = new THREE.Vector3(-Math.sin(YAW), 0, -Math.cos(YAW)), ax = X0 + f.x * 16, az = Z0 + f.z * 16; fs.uniforms.uAt.value.set(ax, T.heightAt(ax, az) + 2.4, az); fs.uniforms.uTime.value = 0.7; fs.uniforms.tColor.value = rt.texture; fs.uniforms.tDepth.value = rt.depthTexture;
+    if (mode === 'shot') {
+      if (view === 'hybrid') { const scale = P.scale || 1; renderer.setRenderTarget(rt); renderer.render(scene, camera);
+        if (scale === 1) fs.render(renderer, null); else { const lo = new THREE.WebGLRenderTarget(size[0] * scale, size[1] * scale); fs.render(renderer, lo); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: lo.texture } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = texture2D(t, v); }', depthTest: false })); const s = new THREE.Scene(); s.add(q); renderer.setRenderTarget(null); renderer.render(s, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); } }
+      else { renderer.render(scene, camera); renderer.render(scene, camera); }
+      done({ mode, view, count, chunks: chunks.size, landKB: Math.round(landBytes / 1024), propKB: Math.round(propBytes / 1024), chunkMs: stats(firstBuild), totalBuildMs: +firstBuild.reduce((a, b) => a + b, 0).toFixed(1), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, eyeY: camera.position.y });
+    } else if (mode === 'bench') {
+      const timer = blockingTimer(renderer), acc = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+      const eatM = accumulate(new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; void main(){ gl_FragColor = texture2D(t, vec2(0.5)) * 0.01; }', depthTest: false, depthWrite: false }));
+      const es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), eatM)); const ec = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const rtm = new THREE.WebGLMultisampleRenderTarget(size[0], size[1]); rtm.samples = 4; renderer.autoClear = false; scene.add(flat);
+      const lows = { 1: new THREE.WebGLRenderTarget(1280, 800), 0.5: new THREE.WebGLRenderTarget(640, 400), 0.25: new THREE.WebGLRenderTarget(320, 200) };
+      const eat = (tex) => { eatM.uniforms.t.value = tex; renderer.setRenderTarget(acc); renderer.render(es, ec); };
+      const frame = (cfg) => () => { flat.visible = !cfg.land; land.visible = !!cfg.land; trees.visible = !!cfg.trees; rocks.visible = !!cfg.rocks; const target = cfg.ray ? rt : rtm; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera); if (cfg.ray) { renderer.setRenderTarget(lows[cfg.ray]); renderer.clear(); fs.render(renderer, lows[cfg.ray]); eat(lows[cfg.ray].texture); } else eat(target.texture); };
+      const L = { land: 1, trees: 1, rocks: 1 };
+      const cfgs = [['flat disc', {}], ['terrain', { land: 1 }], ['terrain + trees', { land: 1, trees: 1 }], ['terrain + trees + rocks', L], ['the same, no MSAA, no raymarch', null], ['+ raymarch pass, full size', { ...L, ray: 1 }], ['+ raymarch pass, half size', { ...L, ray: 0.5 }], ['+ raymarch pass, quarter size', { ...L, ray: 0.25 }]].map(([name, c]) => ({ name, draw: c ? frame(c) : () => { flat.visible = false; land.visible = trees.visible = rocks.visible = true; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); eat(rt.texture); }, t: [], s: [], n: 0 }));
+      for (const c of cfgs) { c.draw(); renderer.setRenderTarget(acc); timer.sync(); renderer.info.autoReset = false; renderer.info.reset(); c.draw(); c.calls = renderer.info.render.calls; c.triangles = renderer.info.render.triangles; renderer.info.autoReset = true; }
+      const lin = []; for (const n of [5, 10, 20, 40]) { const a = []; for (let r = 0; r < 5; r++) { renderer.setRenderTarget(acc); a.push(timer.round(cfgs[3].draw, n).total); } lin.push({ frames: n, perFrameMs: stats(a) }); }
+      for (let sw = 0; sw < 4; sw++) { for (const c of cfgs) { renderer.setRenderTarget(acc); if (!c.n) c.n = Math.max(3, Math.min(100, Math.round(50 / timer.round(c.draw, 2).total))); for (let r = 0; r < 5; r++) { const m = timer.round(c.draw, c.n); c.t.push(m.total); c.s.push(m.submit); } } await new Promise((r) => setTimeout(r, 30)); }
+      done({ mode, count, linearity: lin, rows: cfgs.map((c) => ({ name: c.name, calls: c.calls, triangles: c.triangles, frameMs: stats(c.t), cpuSubmitMs: stats(c.s) })), landKB: Math.round(landBytes / 1024), propKB: Math.round(propBytes / 1024), chunks: chunks.size, gl: glInfo(renderer) });
+    } else {
+      /* walk / play: feet on heightAt, chunks streamed two per frame */
+      const keys = {}; let yaw = YAW, pitch = 0, x = X0, z = Z0, last = 0, i = 0; const dts = [], js = [], pend = []; let built0 = buildMs.length;
+      addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = 1; }); addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = 0; }); addEventListener('mousemove', (e) => { if (e.buttons) { yaw -= e.movementX * 0.004; pitch -= e.movementY * 0.004; } });
+      const tick = (t) => { const dt = Math.min(0.05, (t - last) / 1000 || 0.016); if (last) dts.push(t - last); last = t; const t0 = performance.now();
+        const go = mode === 'walk' ? 1 : (keys.w ? 1 : 0) - (keys.s ? 1 : 0), side = mode === 'walk' ? 0 : (keys.d ? 1 : 0) - (keys.a ? 1 : 0), sp = mode === 'walk' ? 27 : 9.5;   /* 27 m/s = the fastest car */
+        x += (-Math.sin(yaw) * go + Math.cos(yaw) * side) * sp * dt; z += (-Math.cos(yaw) * go - Math.sin(yaw) * side) * sp * dt; eye(x, z, yaw, pitch); pend.push(stream(x, z, 2)); renderer.render(scene, camera); js.push(performance.now() - t0);
+        if (mode === 'walk' && ++i >= 540) done({ mode, metres: +Math.sqrt((x - X0) ** 2 + (z - Z0) ** 2).toFixed(0), frames: i, frameIntervalMs: stats(dts), p95Interval: dts.slice().sort((a, b) => a - b)[Math.floor(dts.length * 0.95)], jsMs: stats(js), worstJsFrames: js.map((v, k) => [k, +v.toFixed(2)]).sort((a, b) => b[1] - a[1]).slice(0, 4), jsAfterFrame5: stats(js.slice(5)), intervalAfterFrame5: stats(dts.slice(5)), chunksBuilt: buildMs.length - built0, chunkMs: stats(buildMs.slice(built0)), maxQueue: Math.max(...pend), landKB: Math.round(landBytes / 1024) }); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }
+  }
+} catch (e) { fail(e); }
+</script>

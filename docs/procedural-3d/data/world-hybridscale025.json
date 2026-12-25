@@ -1,0 +1,37 @@
+{
+  "page": "world.html?mode=shot&view=hybrid&scale=0.25",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    35,
+    41
+  ],
+  "gpuUtilAtEnd": 41,
+  "when": "2026-12-25T17:06:05.912Z",
+  "result": {
+    "mode": "shot",
+    "view": "hybrid",
+    "count": {
+      "trees": 647,
+      "rocks": 557
+    },
+    "chunks": 134,
+    "landKB": 4961,
+    "propKB": 253,
+    "chunkMs": {
+      "n": 134,
+      "min": 0.015,
+      "med": 0.025,
+      "max": 2,
+      "mean": 0.0706
+    },
+    "totalBuildMs": 9.5,
+    "calls": 1,
+    "triangles": 2,
+    "eyeY": 9.035194186100865
+  },
+  "errors": []
+}

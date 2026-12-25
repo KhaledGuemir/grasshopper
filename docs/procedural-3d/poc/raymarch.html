@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>raymarch: full-screen SDF cost</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}</style>
+<canvas id="c"></canvas>
+<script type="module">
+/* Full-screen raymarching cost with the game's camera.
+ *   ?mode=shot&scene=5&steps=96&shadow=1&ao=1     one frame on the canvas
+ *   ?mode=bench[&quick=1]                          the measurement matrix (JSON in window.__RESULT__)
+ *   ?mode=linearity                                method check: time vs number of passes
+ */
+import { THREE, GAME, params, makeRenderer, makeWorld, blockingTimer, queryTimer, glInfo, stats, done, fail } from './lib/common.js';
+import { fullscreenRaymarch, flatPass, SCENES } from './lib/fullscreen.js';
+
+const P = params(), mode = P.mode || 'shot';
+try {
+  const renderer = makeRenderer({ antialias: false, shadows: false });
+  const W = makeWorld(renderer);
+  /* stand between the repeated trees, a little above the terrain */
+  W.setCam(P.x == null ? 7 : P.x, GAME.eye + (P.y == null ? 4 : P.y), P.z == null ? 7 : P.z, P.yaw || 0, P.pitch == null ? -0.1 : P.pitch);
+  const camera = W.camera;
+  const timer = blockingTimer(renderer), qt = queryTimer(renderer);
+
+  if (mode === 'shot') {
+    const fs = fullscreenRaymarch(camera, { scene: P.scene || 2, steps: P.steps || 64, shadow: !!P.shadow, ao: !!P.ao, showSteps: !!P.heat });
+    fs.render(renderer, null); fs.render(renderer, null);
+    done({ mode, scene: SCENES[P.scene || 2] });
+  } else if (mode === 'linearity') {
+    /* If the GPU really executes every pass, time must grow in proportion to the pass count. */
+    const rt = new THREE.WebGLRenderTarget(1280, 800, { depthBuffer: false });
+    const out = {};
+    for (const how of ['replace', 'accumulate']) {
+      const fs = fullscreenRaymarch(camera, { scene: 2, steps: 64, accumulate: how === 'accumulate' });
+      renderer.autoClear = how === 'replace';
+      const draw = () => fs.render(renderer, rt);
+      renderer.setRenderTarget(rt); renderer.clear(); draw(); timer.sync();
+      const rows = [];
+      for (const n of [1, 2, 5, 10, 20, 40, 80]) {
+        const t = [];
+        for (let r = 0; r < 7; r++) { renderer.setRenderTarget(rt); const m = timer.round(draw, n); t.push(m.total * n); }
+        const s = stats(t);
+        rows.push({ passes: n, totalMs: s.med, min: s.min, max: s.max, perPassMs: +(s.med / n).toFixed(4) });
+      }
+      out[how] = rows;
+    }
+    done({ mode, out, gl: glInfo(renderer) });
+  } else if (mode === 'bench') {
+    /* The machine is shared (other processes keep the GPU 40-60 % busy), so every config is
+       measured in several sweeps spread over time and the MINIMUM round is reported next to
+       the median: contention only ever adds time. */
+    const ALL = [[640, 400], [1280, 800], [1920, 1080], [2560, 1600], [3840, 2160]], MID = [[1280, 800], [1920, 1080]];
+    const configs = [];
+    for (const scene of [1, 2, 3, 4, 5]) configs.push({ scene, steps: 64, sizes: ALL });
+    for (const steps of [16, 32, 128, 256]) { configs.push({ scene: 2, steps, sizes: MID }); configs.push({ scene: 5, steps, sizes: MID }); }
+    for (const scene of [2, 5]) { configs.push({ scene, steps: 64, shadow: true, sizes: MID }); configs.push({ scene, steps: 64, shadow: true, ao: true, sizes: MID }); }
+    if (P.quick) configs.length = 3;
+    const sweeps = P.sweeps || 3, rounds = P.rounds || 5;
+    const flat = flatPass({ accumulate: true });
+    renderer.autoClear = false;
+    const rts = new Map(), rtFor = (w, h) => { const k = w + 'x' + h; if (!rts.has(k)) rts.set(k, new THREE.WebGLRenderTarget(w, h, { depthBuffer: false })); return rts.get(k); };
+    const jobs = [];
+    for (const [w, h] of ALL) jobs.push({ w, h, flat: true, draw: null, t: [], n: 0 });
+    for (const c of configs) for (const [w, h] of c.sizes) jobs.push({ w, h, c, fs: fullscreenRaymarch(camera, Object.assign({ accumulate: true }, c)), t: [], n: 0 });
+    /* warm-up: compile every program and bring the GPU out of its idle power state */
+    for (const j of jobs) { const rt = rtFor(j.w, j.h); renderer.setRenderTarget(rt); (j.flat ? flat : j.fs).render(renderer, rt); timer.sync(); }
+    for (let s = 0; s < sweeps; s++) {
+      for (const j of jobs) {
+        const rt = rtFor(j.w, j.h), draw = () => (j.flat ? flat : j.fs).render(renderer, rt);
+        renderer.setRenderTarget(rt);
+        if (!j.n) { const p = timer.round(draw, 2); j.n = Math.max(2, Math.min(200, Math.round(60 / Math.max(p.total, 0.02)))); }
+        for (let r = 0; r < rounds; r++) { renderer.setRenderTarget(rt); j.t.push(timer.round(draw, j.n).total); }
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    const rows = [];
+    for (const j of jobs) {
+      const st = stats(j.t);
+      const row = { w: j.w, h: j.h, mpix: +(j.w * j.h / 1e6).toFixed(3), ms: st, passesPerRound: j.n, nsPerPixelMin: +(st.min * 1e6 / (j.w * j.h)).toFixed(2) };
+      if (j.flat) row.config = 'flat'; else Object.assign(row, { scene: j.c.scene, steps: j.c.steps, shadow: !!j.c.shadow, ao: !!j.c.ao });
+      if (!j.flat && qt.available && j.w === 1280 && j.c.steps === 64) { const rt = rtFor(j.w, j.h); renderer.setRenderTarget(rt); const q = await qt.measure(() => j.fs.render(renderer, rt), Math.min(j.n, 20)); row.timerQueryMs = q == null ? null : +q.toFixed(4); }
+      rows.push(row);
+    }
+    renderer.setRenderTarget(null);
+    done({ mode, scenes: SCENES, camera: camera.position.toArray(), sweeps, rounds, rows, timerQuery: qt.available, gl: glInfo(renderer) });
+  }
+} catch (e) { fail(e); }
+</script>

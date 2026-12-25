@@ -1,0 +1,34 @@
+{
+  "page": "world.html?mode=shot&view=cave",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    37,
+    46
+  ],
+  "gpuUtilAtEnd": 46,
+  "when": "2026-12-25T17:06:03.176Z",
+  "result": {
+    "mode": "shot",
+    "view": "cave",
+    "caveInfo": {
+      "triangles": 16452,
+      "ms": 83.84499996900558,
+      "walker": {
+        "steps": 596,
+        "clearSteps": 596,
+        "worstField": -0.495,
+        "end": [
+          23.8,
+          4.2
+        ]
+      }
+    },
+    "calls": 1,
+    "triangles": 16452
+  },
+  "errors": []
+}

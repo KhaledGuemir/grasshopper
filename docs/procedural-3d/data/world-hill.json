@@ -1,0 +1,37 @@
+{
+  "page": "world.html?mode=shot&view=hill",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    58,
+    55
+  ],
+  "gpuUtilAtEnd": 56,
+  "when": "2026-12-25T17:06:00.513Z",
+  "result": {
+    "mode": "shot",
+    "view": "hill",
+    "count": {
+      "trees": 647,
+      "rocks": 557
+    },
+    "chunks": 134,
+    "landKB": 4961,
+    "propKB": 253,
+    "chunkMs": {
+      "n": 134,
+      "min": 0.015,
+      "med": 0.025,
+      "max": 3.65,
+      "mean": 0.0883
+    },
+    "totalBuildMs": 11.8,
+    "calls": 49,
+    "triangles": 937540,
+    "eyeY": 9.035194186100865
+  },
+  "errors": []
+}

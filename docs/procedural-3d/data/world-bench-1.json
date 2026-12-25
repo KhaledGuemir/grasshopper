@@ -1,0 +1,235 @@
+{
+  "page": "world.html?mode=bench",
+  "backend": "metal",
+  "viewport": [
+    1280,
+    800
+  ],
+  "gpuUtilOthersBefore": [
+    42,
+    39
+  ],
+  "gpuUtilAtEnd": 92,
+  "when": "2026-12-25T17:06:13.028Z",
+  "result": {
+    "mode": "bench",
+    "count": {
+      "trees": 647,
+      "rocks": 557
+    },
+    "linearity": [
+      {
+        "frames": 5,
+        "perFrameMs": {
+          "n": 5,
+          "min": 1.194,
+          "med": 1.487,
+          "max": 2.468,
+          "mean": 1.6272
+        }
+      },
+      {
+        "frames": 10,
+        "perFrameMs": {
+          "n": 5,
+          "min": 1.018,
+          "med": 1.2295,
+          "max": 1.324,
+          "mean": 1.2016
+        }
+      },
+      {
+        "frames": 20,
+        "perFrameMs": {
+          "n": 5,
+          "min": 0.987,
+          "med": 1.1222,
+          "max": 1.18,
+          "mean": 1.1072
+        }
+      },
+      {
+        "frames": 40,
+        "perFrameMs": {
+          "n": 5,
+          "min": 0.9707,
+          "med": 1.0427,
+          "max": 1.1201,
+          "mean": 1.0477
+        }
+      }
+    ],
+    "rows": [
+      {
+        "name": "flat disc",
+        "calls": 2,
+        "triangles": 42,
+        "frameMs": {
+          "n": 20,
+          "min": 0.3165,
+          "med": 0.383,
+          "max": 0.4778,
+          "mean": 0.3823
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.0111,
+          "med": 0.0137,
+          "max": 0.0187,
+          "mean": 0.0137
+        }
+      },
+      {
+        "name": "terrain",
+        "calls": 45,
+        "triangles": 20930,
+        "frameMs": {
+          "n": 20,
+          "min": 0.5074,
+          "med": 0.6092,
+          "max": 0.6902,
+          "mean": 0.6032
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.0387,
+          "med": 0.0419,
+          "max": 0.0481,
+          "mean": 0.0425
+        }
+      },
+      {
+        "name": "terrain + trees",
+        "calls": 51,
+        "triangles": 1098242,
+        "frameMs": {
+          "n": 20,
+          "min": 0.8606,
+          "med": 0.9853,
+          "max": 1.1696,
+          "mean": 0.9977
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.0469,
+          "med": 0.0518,
+          "max": 0.0604,
+          "mean": 0.0523
+        }
+      },
+      {
+        "name": "terrain + trees + rocks",
+        "calls": 55,
+        "triangles": 1854154,
+        "frameMs": {
+          "n": 20,
+          "min": 0.9775,
+          "med": 1.1217,
+          "max": 1.403,
+          "mean": 1.1471
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.0522,
+          "med": 0.0569,
+          "max": 0.0666,
+          "mean": 0.0571
+        }
+      },
+      {
+        "name": "the same, no MSAA, no raymarch",
+        "calls": 55,
+        "triangles": 1854154,
+        "frameMs": {
+          "n": 20,
+          "min": 0.6201,
+          "med": 0.7622,
+          "max": 0.8894,
+          "mean": 0.7446
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.051,
+          "med": 0.0554,
+          "max": 0.0668,
+          "mean": 0.0566
+        }
+      },
+      {
+        "name": "+ raymarch pass, full size",
+        "calls": 56,
+        "triangles": 1854155,
+        "frameMs": {
+          "n": 20,
+          "min": 0.7631,
+          "med": 0.8945,
+          "max": 1.0747,
+          "mean": 0.8973
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.0542,
+          "med": 0.0563,
+          "max": 0.0684,
+          "mean": 0.0577
+        }
+      },
+      {
+        "name": "+ raymarch pass, half size",
+        "calls": 56,
+        "triangles": 1854155,
+        "frameMs": {
+          "n": 20,
+          "min": 0.6392,
+          "med": 0.7916,
+          "max": 0.9405,
+          "mean": 0.7778
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.0515,
+          "med": 0.0555,
+          "max": 0.0634,
+          "mean": 0.0565
+        }
+      },
+      {
+        "name": "+ raymarch pass, quarter size",
+        "calls": 56,
+        "triangles": 1854155,
+        "frameMs": {
+          "n": 20,
+          "min": 0.6199,
+          "med": 0.7062,
+          "max": 0.9259,
+          "mean": 0.7424
+        },
+        "cpuSubmitMs": {
+          "n": 20,
+          "min": 0.0511,
+          "med": 0.0566,
+          "max": 0.0632,
+          "mean": 0.0568
+        }
+      }
+    ],
+    "landKB": 4961,
+    "propKB": 253,
+    "chunks": 134,
+    "gl": {
+      "webgl2": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "glsl": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 4,
+      "timerQuery": true,
+      "conservativeDepth": true,
+      "clipControl": true,
+      "floatRT": true,
+      "crossOriginIsolated": true,
+      "webgpu": true,
+      "three": "128"
+    }
+  },
+  "errors": []
+}

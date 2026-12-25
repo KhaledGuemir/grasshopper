@@ -1,0 +1,329 @@
+{
+ "version": "162.0",
+ "result": {
+  "where": "main",
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0",
+  "isolated": true,
+  "reps": 15,
+  "rows": [
+   {
+    "name": "chunk 64 m, 8 cells, faceted",
+    "firstMs": 1.06,
+    "ms": {
+     "n": 15,
+     "min": 0.04,
+     "med": 0.06,
+     "p95": 0.2,
+     "max": 0.2
+    },
+    "triangles": 192,
+    "vertices": 576,
+    "bytes": 20736,
+    "fingerprint": "003dac6e"
+   },
+   {
+    "name": "chunk 64 m, 8 cells, indexed",
+    "firstMs": 0.1,
+    "ms": {
+     "n": 15,
+     "min": 0.04,
+     "med": 0.06,
+     "p95": 0.08,
+     "max": 0.08
+    },
+    "triangles": 128,
+    "vertices": 81,
+    "bytes": 3684,
+    "fingerprint": "4b29e6ac"
+   },
+   {
+    "name": "chunk 64 m, 16 cells, faceted",
+    "firstMs": 0.22,
+    "ms": {
+     "n": 15,
+     "min": 0.1,
+     "med": 0.12,
+     "p95": 0.12,
+     "max": 0.12
+    },
+    "triangles": 640,
+    "vertices": 1920,
+    "bytes": 69120,
+    "fingerprint": "7fdd2054"
+   },
+   {
+    "name": "chunk 64 m, 16 cells, indexed",
+    "firstMs": 0.16,
+    "ms": {
+     "n": 15,
+     "min": 0.14,
+     "med": 0.16,
+     "p95": 0.28,
+     "max": 0.28
+    },
+    "triangles": 512,
+    "vertices": 289,
+    "bytes": 13476,
+    "fingerprint": "fb716000"
+   },
+   {
+    "name": "chunk 64 m, 32 cells, faceted",
+    "firstMs": 0.56,
+    "ms": {
+     "n": 15,
+     "min": 0.4,
+     "med": 0.46,
+     "p95": 0.78,
+     "max": 0.78
+    },
+    "triangles": 2304,
+    "vertices": 6912,
+    "bytes": 248832,
+    "fingerprint": "f511fcf0"
+   },
+   {
+    "name": "chunk 64 m, 32 cells, indexed",
+    "firstMs": 0.66,
+    "ms": {
+     "n": 15,
+     "min": 0.4,
+     "med": 0.44,
+     "p95": 0.56,
+     "max": 0.56
+    },
+    "triangles": 2048,
+    "vertices": 1089,
+    "bytes": 51492,
+    "fingerprint": "cba7e2c5"
+   },
+   {
+    "name": "chunk 64 m, 64 cells, faceted",
+    "firstMs": 1.64,
+    "ms": {
+     "n": 15,
+     "min": 1.52,
+     "med": 1.66,
+     "p95": 1.84,
+     "max": 1.84
+    },
+    "triangles": 8704,
+    "vertices": 26112,
+    "bytes": 940032,
+    "fingerprint": "33fd5d47"
+   },
+   {
+    "name": "chunk 64 m, 64 cells, indexed",
+    "firstMs": 1.54,
+    "ms": {
+     "n": 15,
+     "min": 1.48,
+     "med": 1.54,
+     "p95": 1.82,
+     "max": 1.82
+    },
+    "triangles": 8192,
+    "vertices": 4225,
+    "bytes": 201252,
+    "fingerprint": "8c0783eb"
+   },
+   {
+    "name": "whole island 1624 m, 128 cells (12.7 m), indexed",
+    "firstMs": 8.9,
+    "ms": {
+     "n": 15,
+     "min": 5.94,
+     "med": 6.34,
+     "p95": 6.94,
+     "max": 6.94
+    },
+    "triangles": 32768,
+    "vertices": 16641,
+    "bytes": 795684,
+    "fingerprint": "99f9cb28"
+   },
+   {
+    "name": "whole island 1624 m, 512 cells (3.2 m), indexed",
+    "firstMs": 94.24,
+    "ms": {
+     "n": 15,
+     "min": 88.76,
+     "med": 89.54,
+     "p95": 92.02,
+     "max": 92.02
+    },
+    "triangles": 524288,
+    "vertices": 263169,
+    "bytes": 15765540,
+    "fingerprint": "9240e382"
+   },
+   {
+    "name": "rock isosurface 14x8x12",
+    "firstMs": 2.62,
+    "ms": {
+     "n": 15,
+     "min": 1.06,
+     "med": 1.16,
+     "p95": 1.76,
+     "max": 1.76
+    },
+    "triangles": 668,
+    "vertices": 390,
+    "bytes": 13368,
+    "fingerprint": "4e9bd4fb"
+   },
+   {
+    "name": "rock isosurface 40x22x36",
+    "firstMs": 14.5,
+    "ms": {
+     "n": 15,
+     "min": 14.18,
+     "med": 14.4,
+     "p95": 14.74,
+     "max": 14.74
+    },
+    "triangles": 6148,
+    "vertices": 3277,
+    "bytes": 115536,
+    "fingerprint": "6126ad20"
+   },
+   {
+    "name": "cave isosurface 70x14x36 m, 1 m cells",
+    "firstMs": 18.72,
+    "ms": {
+     "n": 15,
+     "min": 17.32,
+     "med": 17.54,
+     "p95": 18.12,
+     "max": 18.12
+    },
+    "triangles": 4016,
+    "vertices": 2008,
+    "bytes": 72288,
+    "fingerprint": "7161d210"
+   },
+   {
+    "name": "cave isosurface 70x14x36 m, 0.5 m cells",
+    "firstMs": 118.36,
+    "ms": {
+     "n": 15,
+     "min": 117.56,
+     "med": 119.14,
+     "p95": 139.72,
+     "max": 139.72
+    },
+    "triangles": 16452,
+    "vertices": 8227,
+    "bytes": 296160,
+    "fingerprint": "1931a075"
+   },
+   {
+    "name": "branching tree, depth 4",
+    "firstMs": 0.58,
+    "ms": {
+     "n": 15,
+     "min": 0.08,
+     "med": 0.14,
+     "p95": 0.36,
+     "max": 0.36
+    },
+    "triangles": 844,
+    "vertices": 1308,
+    "bytes": 52152,
+    "fingerprint": "8431b13a"
+   },
+   {
+    "name": "branching tree, depth 5",
+    "firstMs": 0.4,
+    "ms": {
+     "n": 15,
+     "min": 0.24,
+     "med": 0.28,
+     "p95": 0.38,
+     "max": 0.38
+    },
+    "triangles": 2544,
+    "vertices": 3984,
+    "bytes": 158688,
+    "fingerprint": "7d0fba90"
+   },
+   {
+    "name": "branching tree, depth 6",
+    "firstMs": 0.52,
+    "ms": {
+     "n": 15,
+     "min": 0.5,
+     "med": 0.56,
+     "p95": 0.94,
+     "max": 0.94
+    },
+    "triangles": 5232,
+    "vertices": 8208,
+    "bytes": 326880,
+    "fingerprint": "4acd6100"
+   },
+   {
+    "name": "parametric shell 96x16",
+    "firstMs": 2.04,
+    "ms": {
+     "n": 15,
+     "min": 0.24,
+     "med": 0.26,
+     "p95": 0.56,
+     "max": 0.56
+    },
+    "triangles": 3072,
+    "vertices": 1649,
+    "bytes": 77796,
+    "fingerprint": "f04924a6"
+   }
+  ],
+  "perQuery": {
+   "heightAt (ns)": {
+    "n": 15,
+    "min": 343,
+    "med": 381,
+    "p95": 534,
+    "max": 534
+   },
+   "normalAt (ns)": {
+    "n": 15,
+    "min": 1324,
+    "med": 1348,
+    "p95": 1636,
+    "max": 1636
+   },
+   "height from a 2 m grid, bilinear (ns)": {
+    "n": 15,
+    "min": 6,
+    "med": 6,
+    "p95": 26,
+    "max": 26
+   },
+   "cave field (ns)": {
+    "n": 15,
+    "min": 321,
+    "med": 326,
+    "p95": 339,
+    "max": 339
+   },
+   "cave push (ns)": {
+    "n": 15,
+    "min": 2548,
+    "med": 2660,
+    "p95": 2892,
+    "max": 2892
+   }
+  },
+  "gridBytes2m": 2643876,
+  "math": {
+   "sin": "9d0fdead",
+   "cos": "2bf1a464",
+   "exp": "9932c799",
+   "pow": "47d40259",
+   "atan2": "2cb76d64",
+   "hypot": "664abf56",
+   "sqrt": "672b64c9",
+   "latticeNoise": "efac895b"
+  }
+ }
+}
