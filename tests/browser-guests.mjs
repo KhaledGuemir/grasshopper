@@ -826,7 +826,7 @@ const SCENARIOS = {
   async stall() {
     await stage({ frozen: true });
     const horse = await spawn('horse', STAGE.x + 3, STAGE.z - 5);
-    await sleep(1500);
+    await sleep(6000); /* until what stage() sent away is forgotten */
     const count = () => guest.evaluate(() => { const N = window.__GH_NET__; return N.entityIds.filter((i) => N.entity(i)?.seen).length; });
     const ids = () => guest.evaluate(() => window.__GH_NET__.entityIds.filter((i) => window.__GH_NET__.entity(i)?.seen).sort().join());
     await host.evaluate(() => { window.__HIDDEN__ = true; });
