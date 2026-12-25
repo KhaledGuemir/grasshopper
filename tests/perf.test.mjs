@@ -251,6 +251,15 @@ test('static bake folds groups into the root, freezes it and keeps kept parts li
   assert.equal(rotor.matrixAutoUpdate, true);
   assert.equal(rotor.parent, turbine);
   assert.equal(baker.tracked, 0);
+  /* each part keeps its own window seed: where it stood, folded into 0..1 */
+  const merged = chunk.children.find(c => c.isMesh).geometry, seeds = merged.attributes.wcOrigin;
+  assert.equal(seeds.count, merged.attributes.position.count);
+  const distinct = new Set(seeds.array);
+  assert.equal(distinct.size, 11);
+  for (const v of distinct) assert.ok(v >= 0 && v <= 1);
+  /* a model that moves has a place of its own */
+  const cow = buildCritter(); baker.bake(cow.g);
+  cow.g.traverse(o => { if (o.isMesh) assert.equal(o.geometry.attributes.wcOrigin, undefined); });
 });
 
 test('dispose frees what bake made, and sweep finds models that left the scene', () => {
@@ -448,6 +457,34 @@ test('governor climbs back with headroom and backs off when the step does not ho
   assert.equal(q.rung, 2);
   run(q, 60, 16.7, 3);                         /* this time it holds: all the way up */
   assert.equal(q.rung, 0);
+});
+
+test('governor settles below a rung the machine cannot hold', () => {
+  for (const slowMs of [20.5, 25]) {
+    const q = createQuality({ start: 2 }), ups = [];
+    let t = 0; q.onChange((_, why) => { if (why === 'headroom') ups.push(t); });
+    for (; t < 1800;) { const ms = q.level >= 2 ? slowMs : 16.7; q.sample(ms, 4); t += ms / 1000; }
+    assert.ok(ups.length <= 8, `${ups.length} attempts in half an hour`);
+    for (let i = 2; i < ups.length; i++) assert.ok(ups[i] - ups[i - 1] > Math.min(590, 1.8 * (ups[i - 1] - ups[i - 2])), 'each wait doubles: ' + ups.map(Math.round));
+    assert.equal(q.rung, 2);
+  }
+  /* sagging only after probation (a warm phone) counts as a failure too */
+  const h = createQuality({ start: 2 }); let hot = 0, tries = 0;
+  h.onChange((_, why) => { if (why === 'headroom') { tries++; hot = 0; } });
+  for (let t = 0; t < 1800;) { const ms = h.level >= 2 && (hot += .0167) > 10 ? 25 : 16.7; h.sample(ms, 4); t += ms / 1000; }
+  assert.ok(tries <= 9, tries + ' attempts');
+});
+
+test('governor: a step up that lasts a minute shortens the wait again', () => {
+  const q = createQuality({ start: 1 });
+  let heavy = true; const run2 = (s) => { for (let t = 0; t < s;) { const ms = q.rung === 0 && heavy ? 25 : 16.7; q.sample(ms, 4); t += ms / 1000; } };
+  run2(120); heavy = false; run2(600);
+  assert.equal(q.rung, 0);
+  heavy = true; run2(10); assert.equal(q.rung, 1);
+  let up = -1, t = 0; const off = q.onChange((_, why) => { if (up < 0 && why === 'headroom') up = t; });
+  heavy = false; for (; t < 200 && up < 0; t += .0167) q.sample(16.7, 4);
+  off();
+  assert.ok(up > 0 && up <= 66, 'tried again after ' + up);
 });
 
 test('governor can be pinned and follows a slower display instead of fighting it', () => {

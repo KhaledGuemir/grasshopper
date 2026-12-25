@@ -51,7 +51,7 @@ async function until(page, fn, arg, what, timeout = 10000) {
     if (v) return v;
     if (Date.now() > end) {
       const [g, h] = await Promise.all([
-        guest.evaluate(() => ({ me: window.__GH_NET__.me, actors: window.__GH_NET__.actors })),
+        guest.evaluate(() => ({ snap: window.__GH_NET__.debug.snap, me: window.__GH_NET__.me, actors: window.__GH_NET__.actors })),
         host.evaluate(() => ({ me: window.__GH_NET__.me, actors: window.__GH_NET__.actors, peer: window.__GH_NET__.debug.peers[0] })),
       ]).catch(() => []);
       throw new Error(`timed out waiting for: ${what}\n  guest ${JSON.stringify(g)}\n  host ${JSON.stringify(h)}`);
@@ -91,6 +91,7 @@ async function stage(opts = {}) {
     const N = window.__GH_NET__;
     for (const c of N.find('chest', 80)) N.put(c.id, 300, c.z);
     for (const m of N.find('meat', 80)) N.put(m.id, 300, m.z);
+    for (const h of N.find('hopper')) N.put(h.id, 2000, 2000);
     D.god(o.god !== false);
     D.freezeAI(!!o.frozen);
     D.setDay(o.day == null ? 0.25 : o.day);
@@ -98,7 +99,11 @@ async function stage(opts = {}) {
   /* removals must reach the guest first, or it is pushed off its mark by a ghost;
    * and no butterfly may sit under the crosshair instead of the sheep */
   await sleep(100 + LAG * 2);
-  await guest.evaluate(() => window.__GH_DEBUG__.insects.clear());
+  await guest.evaluate(() => {
+    const N = window.__GH_NET__;
+    window.__GH_DEBUG__.insects.clear();
+    for (const b of N.find('bird')) N.put(b.id, 2000, 2000);
+  });
   await move(host, STAGE.x + (opts.hostX == null ? 6 : opts.hostX), STAGE.z);
   await move(guest, STAGE.x, STAGE.z);
   await until(host, (s) => {
@@ -327,7 +332,8 @@ const SCENARIOS = {
     }
     await lookAt(host, STAGE.x - 4, STAGE.z, -0.2);
     await press(host, 'use');
-    check((await me(host)).holding === null, 'the host cannot take it out of them');
+    check((await me(host)).holding !== sheep && (await me(guest)).holding === sheep, 'the host cannot take it out of them');
+    if ((await me(host)).holding) await press(host, 'release'); /* a butterfly, perhaps */
     await guest.keyboard.press('f');
     await until(host, (i) => { const e = window.__GH_NET__.find('sheep').find((o) => o.id === i); return !e.held && e.y < 0.3; }, sheep, 'F puts it down');
     await until(guest, (i) => { const e = window.__GH_NET__.find('sheep').find((o) => o.id === i); return e && !e.held && e.inScene; }, sheep, 'on both screens');
@@ -396,6 +402,7 @@ const SCENARIOS = {
     check((await info(host, 'fish', fish.id)).holder === guestId, 'the same fish at the host');
     await move(guest, STAGE.x, STAGE.z);
     await until(host, (s) => { const a = window.__GH_NET__.actors[0]; return Math.hypot(a.x - s.x, a.z - s.z) < 1; }, STAGE, 'the guest walks back to the cat');
+    await until(guest, (i) => window.__GH_NET__.has(i), cat, 'the cat comes back into view');
     await lookAt(guest, STAGE.x + 0.5, STAGE.z - 1.6);
     await guest.keyboard.press('f');
     await until(guest, (i) => window.__GH_NET__.me.holding === null && !window.__GH_NET__.has(i), fish.id, 'F feeds it to the cat');
@@ -606,7 +613,7 @@ const SCENARIOS = {
     /* shy animals run from a guest */
     await stage({ hostX: 60 });
     const deer = await spawn('deer', STAGE.x, STAGE.z - 5);
-    await until(host, ([i, s]) => { const e = window.__GH_NET__.find('deer').find((o) => o.id === i); return Math.hypot(e.x - s.x, e.z - s.z) > 11; }, [deer, STAGE], 'a deer flees from the guest', 9000);
+    await until(host, ([i, s]) => { const e = window.__GH_NET__.find('deer').find((o) => o.id === i); return e.state === 'flee' && Math.hypot(e.x - s.x, e.z - s.z) > 7; }, [deer, STAGE], 'a deer flees from the guest', 9000);
   },
 
   async tornado() {
@@ -818,14 +825,15 @@ const SCENARIOS = {
 
   async stall() {
     await stage({ frozen: true });
-    await spawn('horse', STAGE.x + 3, STAGE.z - 5);
+    const horse = await spawn('horse', STAGE.x + 3, STAGE.z - 5);
     await sleep(1500);
     const count = () => guest.evaluate(() => { const N = window.__GH_NET__; return N.entityIds.filter((i) => N.entity(i)?.seen).length; });
     const ids = () => guest.evaluate(() => window.__GH_NET__.entityIds.filter((i) => window.__GH_NET__.entity(i)?.seen).sort().join());
+    await host.evaluate(() => { window.__HIDDEN__ = true; });
+    await sleep(300 + LAG * 2); /* the last snapshots are still under way */
     const n = await count();
     const before = await ids();
     check(n > 8, 'the guest has a world around it', n);
-    await host.evaluate(() => { window.__HIDDEN__ = true; });
     await sleep(7000);
     check((await count()) === n, 'seven seconds without the host change nothing', [n, await count()]);
     await host.evaluate(() => window.__show());
@@ -836,8 +844,8 @@ const SCENARIOS = {
     const now = new Set((await ids()).split(','));
     check(kept.filter((i) => !now.has(i)).length <= 1, 'the same animals, not new ones');
     /* what really goes away still does */
-    await host.evaluate(() => { for (const p of window.__GH_NET__.find('horse')) window.__GH_NET__.put(p.id, 2000, 2000); });
-    await until(guest, () => window.__GH_NET__.find('horse', 500).length === 0, null, 'an animal that leaves is forgotten', 9000);
+    await host.evaluate((i) => window.__GH_NET__.put(i, 2000, 2000), horse);
+    await until(guest, (i) => !window.__GH_NET__.has(i), horse, 'an animal that leaves is forgotten', 9000);
     /* the guest's own tab in the background */
     await guest.evaluate(() => { window.__HIDDEN__ = true; });
     await until(host, () => window.__GH_NET__.remoteCount === 0, null, 'a silent guest is taken off the stage', 14000);
@@ -903,6 +911,8 @@ async function main() {
         failed++;
         log('FAIL', n, err.message);
         process.exitCode = 1;
+        for (const k of ['w', 'a', 's', 'd']) await guest.keyboard.up(k).catch(() => {});
+        for (const pg of [host, guest]) await pg.evaluate(() => window.__show()).catch(() => {});
         await host.evaluate(() => window.__GH_NET__.stopTornado()).catch(() => {});
         await host.evaluate(() => window.__GH_NET__.liftAll(false)).catch(() => {});
       }

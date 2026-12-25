@@ -506,6 +506,17 @@ test('module: a flung ant walks home from where it landed', () => {
   assert.ok(Math.hypot(e.sx, e.sz) < 0.01, 'back on the trail');
 });
 
+test('module: an ant inside its hill stays unseen when the distance culler shows it again', () => {
+  const w = sim({ empty: true });
+  const e = w.bugs.spawn('ant', HILL.x, HILL.z, { hill: HILL });
+  w.day = 0.75; w.run(240, () => !e.hid);
+  assert.ok(e.hid && !e.g.visible);
+  e.g.visible = true; w.run(1 / 60);
+  assert.equal(e.g.visible, false);
+  w.day = 0.25; w.run(5);
+  assert.ok(!e.hid && e.g.visible, 'and comes out in the morning');
+});
+
 test('module: an ant carried far from its hill stays where it is put down', () => {
   const w = sim({ empty: true });
   const e = w.bugs.spawn('ant', HILL.x, HILL.z, { hill: HILL });
